@@ -9,14 +9,14 @@ export type GatewayOrder = { id: string; amount: number | string; currency: stri
 export type GatewayPayment = { id: string; order_id: string | null; amount: number | string; currency: string; status: string; captured: boolean; amount_refunded?: number };
 export type StoredOrder = {
   order_id: string; user_id: string; key_id: string; mode: PaymentMode; amount: number; currency: string;
-  status: "created" | "authorized" | "paid" | "failed" | "refunded"; payment_id: string | null; amount_refunded: number; provider?: PaymentProvider;
+  status: "created" | "authorized" | "paid" | "failed" | "refunded"; payment_id: string | null; amount_refunded: number; provider?: PaymentProvider; credits?: number;
 };
 export type PaymentStore = ReturnType<typeof createPaymentStore>;
 
 export function createPaymentStore(database: () => Pool = getDb) {
   return {
     async hasAccess(userId: string, mode: PaymentMode): Promise<boolean> {
-      return Boolean((await database().query("SELECT 1 FROM payment_orders o WHERE user_id = $1 AND mode = $2 AND status = 'paid' AND NOT EXISTS (SELECT 1 FROM paid_introductions i WHERE i.order_id = o.order_id) LIMIT 1", [userId, mode])).rowCount);
+      return Boolean((await database().query("SELECT 1 FROM payment_orders o WHERE user_id = $1 AND mode = $2 AND status = 'paid' AND o.credits > (SELECT count(*) FROM paid_introductions i WHERE i.order_id = o.order_id) LIMIT 1", [userId, mode])).rowCount);
     },
     async getOrder(orderId: string, userId?: string): Promise<StoredOrder | null> {
       return (await database().query<StoredOrder>("SELECT * FROM payment_orders WHERE order_id = $1 AND ($2::text IS NULL OR user_id = $2)", [orderId, userId ?? null])).rows[0] ?? null;
@@ -24,20 +24,20 @@ export function createPaymentStore(database: () => Pool = getDb) {
     async pendingOrder(userId: string, keyId: string): Promise<StoredOrder | null> {
       return (await database().query<StoredOrder>("SELECT * FROM payment_orders WHERE user_id = $1 AND key_id = $2 AND status IN ('created', 'authorized') ORDER BY created_at DESC LIMIT 1", [userId, keyId])).rows[0] ?? null;
     },
-    async createOrder(userId: string, item: { keyId: string; mode: PaymentMode; amount: number; currency: string; provider?: PaymentProvider }, create: (receipt: string) => Promise<GatewayOrder>): Promise<StoredOrder | null> {
+    async createOrder(userId: string, item: { keyId: string; mode: PaymentMode; amount: number; currency: string; provider?: PaymentProvider; credits?: number }, create: (receipt: string) => Promise<GatewayOrder>): Promise<StoredOrder | null> {
       return withTransaction(database(), async (client) => {
         // Serialize checkout starts across tabs/instances and against account deletion.
         if (!(await client.query("SELECT user_id FROM app_users WHERE user_id = $1 FOR UPDATE", [userId])).rowCount) throw new BillingError("Sign in again to continue.", 401);
-        if ((await client.query("SELECT 1 FROM payment_orders o WHERE user_id = $1 AND mode = $2 AND status = 'paid' AND NOT EXISTS (SELECT 1 FROM paid_introductions i WHERE i.order_id = o.order_id) LIMIT 1", [userId, item.mode])).rowCount) return null;
+        if ((await client.query("SELECT 1 FROM payment_orders o WHERE user_id = $1 AND mode = $2 AND status = 'paid' AND o.credits > (SELECT count(*) FROM paid_introductions i WHERE i.order_id = o.order_id) LIMIT 1", [userId, item.mode])).rowCount) return null;
         const profile = await getOwnProfile(client, userId);
         if (!profile || !hasAnswers(profile.answers)) throw new BillingError("Finish your profile before payment.", 403);
-        const pending = await client.query<StoredOrder>("SELECT * FROM payment_orders WHERE user_id = $1 AND key_id = $2 AND amount = $3 AND status IN ('created', 'authorized') AND created_at > now() - interval '1 hour' ORDER BY created_at DESC LIMIT 1", [userId, item.keyId, item.amount]);
+        const pending = await client.query<StoredOrder>("SELECT * FROM payment_orders WHERE user_id = $1 AND key_id = $2 AND amount = $3 AND credits = $4 AND status IN ('created', 'authorized') AND created_at > now() - interval '1 hour' ORDER BY created_at DESC LIMIT 1", [userId, item.keyId, item.amount, item.credits ?? 1]);
         if (pending.rows[0]) return pending.rows[0];
         const receipt = `mm_${randomUUID().replaceAll("-", "")}`;
         const order = await create(receipt);
-        const idPattern = item.provider === "payu" ? /^pu[a-f0-9]{22}$/ : /^order_[a-zA-Z0-9]+$/;
+        const idPattern = item.provider === "payu" ? /^pu[a-f0-9]{22}$/ : item.provider === "upi" ? /^up[a-f0-9]{22}$/ : /^order_[a-zA-Z0-9]+$/;
         if (!idPattern.test(order.id) || Number(order.amount) !== item.amount || order.currency !== item.currency) throw new Error("Unexpected order response.");
-        return (await client.query<StoredOrder>("INSERT INTO payment_orders (order_id, user_id, receipt, key_id, mode, amount, currency, provider) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *", [order.id, userId, receipt, item.keyId, item.mode, item.amount, item.currency, item.provider ?? "razorpay"])).rows[0];
+        return (await client.query<StoredOrder>("INSERT INTO payment_orders (order_id, user_id, receipt, key_id, mode, amount, currency, provider, credits) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *", [order.id, userId, receipt, item.keyId, item.mode, item.amount, item.currency, item.provider ?? "razorpay", item.credits ?? 1])).rows[0];
       });
     },
     /** An unpaid checkout the member abandoned; a late success can still be applied to it. */

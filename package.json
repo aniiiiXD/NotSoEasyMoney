@@ -13,7 +13,8 @@
     "db:migrate": "node --env-file-if-exists=.env.local scripts/migrate.mjs",
     "referrals": "node --env-file-if-exists=.env.local scripts/referrals.mjs",
     "safety-reports": "node --env-file-if-exists=.env.local scripts/safety-reports.mjs",
-    "payments:setup": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/setup-payments.mjs"
+    "payments:setup": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/setup-payments.mjs",
+    "upi": "node --env-file-if-exists=.env.local scripts/upi.mjs"
   },
   "dependencies": {
     "@vercel/functions": "^3.10.2",

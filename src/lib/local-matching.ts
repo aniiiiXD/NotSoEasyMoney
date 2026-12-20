@@ -203,13 +203,17 @@ export async function listCandidates(db: Pool, viewerId: string, billing?: { mod
       const existing = ranked.some(candidate => visibleTargets.has(targetByToken.get(candidate.candidateId)!));
       const next = ranked.find(candidate => !visibleTargets.has(targetByToken.get(candidate.candidateId)!));
       if (!existing && next) {
-        const order = await client.query<{ order_id: string }>(`SELECT o.order_id FROM payment_orders o
+        // Lock every paid order first, then count in a fresh statement, so two
+        // simultaneous reveals can never spend the same credit.
+        const paid = await client.query<{ order_id: string; credits: number }>(`SELECT o.order_id, o.credits FROM payment_orders o
           WHERE o.user_id = $1 AND o.mode = $2 AND o.status = 'paid'
-          AND NOT EXISTS (SELECT 1 FROM paid_introductions i WHERE i.order_id = o.order_id)
-          ORDER BY o.created_at, o.order_id LIMIT 1 FOR UPDATE`, [viewerId, billing.mode]);
-        if (!order.rows[0]) throw new BillingError("Pay for one new introduction to continue.", 402);
+          ORDER BY o.created_at, o.order_id FOR UPDATE`, [viewerId, billing.mode]);
+        const spent = new Map((await client.query<{ order_id: string; used: string }>(
+          "SELECT order_id, count(*) AS used FROM paid_introductions WHERE order_id = ANY($1::text[]) GROUP BY order_id", [paid.rows.map(row => row.order_id)])).rows.map(row => [row.order_id, Number(row.used)]));
+        const order = paid.rows.find(row => (spent.get(row.order_id) ?? 0) < row.credits);
+        if (!order) throw new BillingError("Pay for one new introduction to continue.", 402);
         const targetId = targetByToken.get(next.candidateId)!;
-        await client.query("INSERT INTO paid_introductions (order_id, viewer_id, target_id, mode) VALUES ($1,$2,$3,$4)", [order.rows[0].order_id, viewerId, targetId, billing.mode]);
+        await client.query("INSERT INTO paid_introductions (order_id, viewer_id, target_id, mode) VALUES ($1,$2,$3,$4)", [order.order_id, viewerId, targetId, billing.mode]);
         visibleTargets.add(targetId);
       }
     }

@@ -145,3 +145,18 @@ env -u DATABASE_URL -u DATABASE_URL_UNPOOLED AUTH_SECRET=disposable-local-test-s
 The check exercises private referral administration and access controls, decodes a QR image, and tests referral attribution, profile creation, matching, chat, and analytics consent using simulated identities. It does not sign in to a real Google account.
 
 Before a public launch, the app still needs a production security, privacy, moderation, account-deletion, and operations review. Ages are self-reported; no identity or age verification is implemented.
+
+## Manual UPI payments (own UPI ID, no gateway)
+
+`PAYMENT_PROVIDER=upi` collects ₹ straight into your own UPI ID. Each checkout reserves an amount (price plus 1–99 paise) for 30 minutes, so the bank's "credited" alert identifies the payer with no UTR typing. A UTR box is the fallback.
+
+| Variable | Meaning |
+| --- | --- |
+| `UPI_VPA` | Your UPI ID |
+| `UPI_WEBHOOK_SECRET` | 16+ characters; your SMS forwarder sends it as the `X-Upi-Secret` header |
+| `UPI_PACKS` | `credits:paise` list, default `1:2000,5:8000,10:15000` |
+| `UPI_ENV` | `test` (default) or `live` |
+| `UPI_ADMIN_USER_IDS` | Account IDs allowed on `/admin/upi` (`npm run upi -- users` lists IDs) |
+| `UPI_PAYEE_NAME` | Name shown in the UPI app |
+
+Point an SMS-forwarder app at `POST /api/payments/upi/inbound` with the secret header. It accepts plain text or JSON (`text`, `message`, `body`, `sms`, `content`). Only the amount and UTR are kept. `npm run upi -- list|approve|reject` is the terminal equivalent of the admin page.

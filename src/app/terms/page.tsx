@@ -52,7 +52,7 @@ export default function TermsPage() {
       <p>You may stop using the service and delete your account whenever you like. We may suspend or end your access if you break these terms or put others at risk.</p>
 
       <h2>12. Governing law</h2>
-      <p>These terms are governed by the laws of India. Courts at {LEGAL.jurisdiction} have jurisdiction over disputes, subject to any rights you have under consumer protection law.</p>
+      <p>These terms are governed by the laws of India. {LEGAL.jurisdiction} have jurisdiction over disputes, subject to any rights you have under consumer protection law.</p>
 
       <h2>13. Contact</h2>
       <p>Questions, complaints or requests: {LEGAL.contactEmail}. Signed-in members can also use the in-app support form.</p>

@@ -1,8 +1,23 @@
 export type PaymentMode = "test" | "live";
-export type PaymentProvider = "razorpay" | "payu";
+export type PaymentProvider = "razorpay" | "payu" | "upi";
+export type Pack = { credits: number; amount: number };
 export class BillingError extends Error {
   readonly status: number;
   constructor(message: string, status: number) { super(message); this.status = status; }
+}
+
+/** "1:2000,5:8000,10:15000" is credits:paise. */
+export function parsePacks(value: string | undefined): Pack[] {
+  const packs = (value?.trim() || "1:2000,5:8000,10:15000").split(",").map(part => {
+    const [credits, amount] = part.trim().split(":");
+    return { credits: Number(credits), amount: Number(amount) };
+  });
+  const seen = new Set<number>();
+  for (const pack of packs) {
+    if (!Number.isInteger(pack.credits) || pack.credits < 1 || pack.credits > 100 || !Number.isSafeInteger(pack.amount) || pack.amount < 100 || pack.amount > 10000000 || seen.has(pack.credits)) throw new BillingError("Payment pricing is not configured. Please contact support.", 503);
+    seen.add(pack.credits);
+  }
+  return packs.sort((a, b) => a.credits - b.credits);
 }
 
 export function billingSettings(env: Record<string, string | undefined> = process.env) {
@@ -13,17 +28,23 @@ export function billingSettings(env: Record<string, string | undefined> = proces
   const amount = Number(price);
   if (enabled && (!/^\d+$/.test(price) || !Number.isSafeInteger(amount) || amount < 100 || amount > 10000000)) throw new BillingError("Payment pricing is not configured. Please contact support.", 503);
   const requested = env.PAYMENT_PROVIDER?.trim().toLowerCase() || "razorpay";
-  if (!["razorpay", "payu"].includes(requested)) throw new BillingError("Payment access is temporarily unavailable.", 503);
+  if (!["razorpay", "payu", "upi"].includes(requested)) throw new BillingError("Payment access is temporarily unavailable.", 503);
   const provider = requested as PaymentProvider;
+  if (provider === "upi") {
+    const packs = enabled ? parsePacks(env.UPI_PACKS) : [{ credits: 1, amount }];
+    const mode: PaymentMode = env.UPI_ENV?.trim().toLowerCase() === "live" ? "live" : "test";
+    const configured = /^[a-zA-Z0-9._-]{2,256}@[a-zA-Z][a-zA-Z0-9]{2,64}$/.test(env.UPI_VPA?.trim() || "") && (env.UPI_WEBHOOK_SECRET?.trim().length ?? 0) >= 16;
+    return { enabled, amount: packs[0].amount, currency: "INR", mode, configured, provider, packs } as const;
+  }
   if (provider === "payu") {
     const mode: PaymentMode = env.PAYU_ENV?.trim().toLowerCase() === "live" ? "live" : "test";
     const configured = /^[A-Za-z0-9]{3,40}$/.test(env.PAYU_KEY?.trim() || "") && Boolean(env.PAYU_SALT?.trim());
-    return { enabled, amount, currency: "INR", mode, configured, provider } as const;
+    return { enabled, amount, currency: "INR", mode, configured, provider, packs: [{ credits: 1, amount }] as Pack[] } as const;
   }
   const keyId = env.RAZORPAY_KEY_ID?.trim() || "";
   const mode: PaymentMode = keyId.startsWith("rzp_live_") ? "live" : "test";
   const configured = /^rzp_(test|live)_[a-zA-Z0-9]+$/.test(keyId) && Boolean(env.RAZORPAY_KEY_SECRET?.trim() && env.RAZORPAY_WEBHOOK_SECRET?.trim());
-  return { enabled, amount, currency: "INR", mode, configured, provider } as const;
+  return { enabled, amount, currency: "INR", mode, configured, provider, packs: [{ credits: 1, amount }] as Pack[] } as const;
 }
 
 export function formatPaymentAmount(amount: number): string {

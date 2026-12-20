@@ -8,6 +8,7 @@ import { discoveryAccess } from "@/lib/discovery-access";
 import { formatPaymentAmount } from "@/lib/billing-config";
 import CheckoutButton from "./checkout-button";
 import PayuCheckout from "./payu-checkout";
+import UpiCheckout from "./upi-checkout";
 import styles from "../app.module.css";
 
 export const dynamic = "force-dynamic";
@@ -35,7 +36,9 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
       </div>
       <dl className={styles.paymentSummary}><div><dt>One new introduction</dt><dd>{price}</dd></div></dl>
       <p className={styles.helper}>Each payment reveals one person, not a guaranteed mutual match. No subscription. If nobody is eligible, your unused payment stays saved. Viewing an unlocked introduction again and using an existing chat cost nothing extra.</p>
-      {access.provider === "payu"
+      {access.provider === "upi"
+        ? <UpiCheckout configured={access.configured} testMode={testMode} packs={access.packs.map(pack => ({ ...pack, price: formatPaymentAmount(pack.amount) }))} />
+        : access.provider === "payu"
         ? <PayuCheckout configured={access.configured} testMode={testMode} price={price} notice={payment} />
         : <CheckoutButton configured={access.configured} testMode={testMode} amount={access.amount} price={price} />}
       <p className={styles.helper}><Link href="/join?edit=1">Review my profile</Link> · <Link href="/support">Contact support</Link></p>
