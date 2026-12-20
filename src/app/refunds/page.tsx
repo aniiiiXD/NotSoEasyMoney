@@ -39,7 +39,7 @@ export default function RefundsPage() {
       <p>Deleting your account removes your profile and payment records from our system. It does not by itself trigger a refund, so ask for any refund you are owed first.</p>
 
       <h2>Contact</h2>
-      <p>{LEGAL.operator}, {LEGAL.address}. {LEGAL.contactEmail}.</p>
+      <p>{LEGAL.serviceName}, operated by {LEGAL.operator}, based in {LEGAL.address}. {LEGAL.contactEmail}.</p>
     </LegalPage>
   );
 }

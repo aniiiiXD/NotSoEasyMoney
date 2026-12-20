@@ -12,7 +12,7 @@ export default function PrivacyPage() {
       summary="We collect what we need to introduce you to people and take payment: a sign-in identity, a nickname, your answers, your chats, and a payment record. We don’t sell your data, other members never see your name, email or photo, and you can delete your account at any time."
     >
       <h2>1. Who is responsible</h2>
-      <p>{LEGAL.operator}, {LEGAL.address}, operates {LEGAL.serviceName}. Contact us about privacy at {LEGAL.contactEmail}.</p>
+      <p>{LEGAL.serviceName} is operated by {LEGAL.operator}, based in {LEGAL.address}. Contact us about privacy at {LEGAL.contactEmail}.</p>
 
       <h2>2. What we collect</h2>
       <ul>

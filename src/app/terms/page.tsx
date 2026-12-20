@@ -12,7 +12,7 @@ export default function TermsPage() {
       summary="Mystery Match is for adults. You answer questions, we suggest people you might get along with, and a chat opens only when you both say yes. Be honest, be kind, and don't use the service to harm anyone."
     >
       <h2>1. Who we are</h2>
-      <p>{LEGAL.serviceName} (“we”, “us”) is operated by {LEGAL.operator}, {LEGAL.address}. You can reach us at {LEGAL.contactEmail}. By signing in or using {LEGAL.siteUrl} you agree to these terms and to our <Link href="/privacy">Privacy Policy</Link> and <Link href="/refunds">Refund Policy</Link>.</p>
+      <p>{LEGAL.serviceName} (“we”, “us”) is operated by {LEGAL.operator}, based in {LEGAL.address}. You can reach us at {LEGAL.contactEmail}. By signing in or using {LEGAL.siteUrl} you agree to these terms and to our <Link href="/privacy">Privacy Policy</Link> and <Link href="/refunds">Refund Policy</Link>.</p>
 
       <h2>2. Eligibility</h2>
       <p>You must be at least 18 years old and legally able to enter a contract. Age is self-reported, and we may remove accounts we reasonably believe belong to someone under 18. You may hold one account and must provide accurate information about your age, gender and preferences.</p>
