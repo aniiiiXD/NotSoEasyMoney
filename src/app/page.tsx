@@ -150,6 +150,9 @@ export default function Home() {
             <a href="#how-it-works">How it works</a>
             <a href="#the-method">Why it works</a>
             <Link href="/sign-in">Sign in</Link>
+            <Link href="/terms">Terms</Link>
+            <Link href="/privacy">Privacy</Link>
+            <Link href="/refunds">Refunds</Link>
           </nav>
         </div>
       </footer>

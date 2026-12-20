@@ -1,0 +1,70 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { LEGAL } from "@/lib/legal";
+import { LegalPage } from "../legal/legal-page";
+
+export const metadata: Metadata = { title: "Privacy Policy | Mystery Match" };
+
+export default function PrivacyPage() {
+  return (
+    <LegalPage
+      title="Privacy Policy"
+      summary="We collect what we need to introduce you to people and take payment: a sign-in identity, a nickname, your answers, your chats, and a payment record. We don’t sell your data, other members never see your name, email or photo, and you can delete your account at any time."
+    >
+      <h2>1. Who is responsible</h2>
+      <p>{LEGAL.operator}, {LEGAL.address}, operates {LEGAL.serviceName}. Contact us about privacy at {LEGAL.contactEmail}.</p>
+
+      <h2>2. What we collect</h2>
+      <ul>
+        <li><strong>Sign-in.</strong> When you sign in with Google we receive OpenID and basic-profile scopes and keep only Google’s stable account identifier to recognise you. We do not show your Google name, email or picture to other members or put them in your session.</li>
+        <li><strong>Email and password.</strong> If you sign up with email instead of Google, we store your email address and a salted one-way hash of your password (never the password itself). The email is used only to sign you in; it is not verified, not shown to other members, and not used for marketing. We can’t yet reset forgotten passwords.</li>
+        <li><strong>Profile.</strong> Nickname, age, gender, who you want to meet and the age range, and your questionnaire answers. Answers are used to rank introductions.</li>
+        <li><strong>Activity.</strong> Your likes and passes, chats and message text, blocks and reports, and the Instagram handle if you choose to share one.</li>
+        <li><strong>Payments.</strong> Order and payment identifiers, amounts, status and refunds. Razorpay collects your UPI, card or bank details directly; we never see or store them.</li>
+        <li><strong>Support.</strong> The email and message you send in a support ticket.</li>
+        <li><strong>Referrals.</strong> If you arrive through an invitation link or QR code, we store the code and link it to your account when you first sign up.</li>
+        <li><strong>Operational logs.</strong> One event per request with its type, timing and outcome, kept for 90 days to run and fix the service. These contain no message text or profile answers.</li>
+        <li><strong>Optional analytics.</strong> Off by default. If you opt in, we record a small set of activity events, never message text, answers, scores or other members’ identities. Turning it off deletes them.</li>
+      </ul>
+
+      <h2>3. How we use it</h2>
+      <ul>
+        <li>to create your profile and suggest and rank introductions;</li>
+        <li>to open chats, deliver messages and enforce blocks and reports;</li>
+        <li>to take payments, apply credits and handle refunds;</li>
+        <li>to keep the service secure, prevent abuse and fix problems;</li>
+        <li>to answer support requests and, with your opt-in, understand product usage.</li>
+      </ul>
+      <p>We do not sell personal data and do not use it for third-party advertising.</p>
+
+      <h2>4. What other members see</h2>
+      <p>Other members see your nickname only. They do not see your name, email, photo, Google details or questionnaire answers. A chat partner sees your messages. Your Instagram handle is shown to someone only after both of you choose to share one. Anything you write in a chat is visible to the person you are chatting with, who could copy or share it.</p>
+
+      <h2>5. Who we share data with</h2>
+      <p>We use service providers who process data for us: Google (sign-in), Neon (database hosting), Vercel (application hosting) and Razorpay (payments). We may also disclose information when the law requires it or to protect people’s safety and our rights. Some of these providers store data outside India.</p>
+
+      <h2>6. Security</h2>
+      <p>Data is encrypted in transit and stored in a hosted database with restricted access. Chats and profiles are <strong>not</strong> end-to-end encrypted, so we and our hosting providers can technically access them. No system is perfectly secure, so please do not share sensitive information in chats.</p>
+
+      <h2>7. How long we keep it</h2>
+      <ul>
+        <li>Profile, chats and activity: until you delete your account.</li>
+        <li>Operational logs and opt-in analytics events: 90 days.</li>
+        <li>Safety reports: as long as needed to handle the report and prevent repeat abuse.</li>
+        <li>Payment records: removed when you delete your account. Razorpay may keep its own records as the law requires.</li>
+      </ul>
+
+      <h2>8. Your choices and rights</h2>
+      <p>You can edit or pause your profile, switch analytics on or off, and permanently delete your account from the account page; deletion removes your profile, chats, payment and support records from our database. Under applicable Indian law, including the Digital Personal Data Protection Act, 2023, you may also ask us to access, correct or erase your data, withdraw consent, or raise a grievance. Email {LEGAL.contactEmail} and we will respond within a reasonable time.</p>
+
+      <h2>9. Age</h2>
+      <p>{LEGAL.serviceName} is for adults aged 18 and over. We do not knowingly collect data from anyone younger. If you believe a minor is using the service, contact us and we will remove the account.</p>
+
+      <h2>10. Cookies</h2>
+      <p>We use essential cookies to keep you signed in and to remember an invitation code for up to 30 days. We do not use advertising cookies.</p>
+
+      <h2>11. Changes</h2>
+      <p>If we change this policy we will update the date above and, where the change is significant, tell members in the app. See also our <Link href="/terms">Terms of Service</Link> and <Link href="/refunds">Refund Policy</Link>.</p>
+    </LegalPage>
+  );
+}
