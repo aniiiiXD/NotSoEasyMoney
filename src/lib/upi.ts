@@ -246,13 +246,17 @@ export function createUpiHandlers(dependencies: {
     async inbound(request: Request): Promise<Response> {
       try {
         const cfg = config();
-        if (!sameSecret(cfg.secret, request.headers.get("x-upi-secret"))) throw new BillingError("Unauthorized.", 401);
         const raw = new TextDecoder("utf-8").decode(await readBytesWithLimit(request, 8192));
         let text: unknown = raw;
+        let bodySecret: unknown;
         try {
           const parsed = JSON.parse(raw) as Record<string, unknown>;
+          bodySecret = parsed.secret;
           text = parsed.text ?? parsed.message ?? parsed.body ?? parsed.sms ?? parsed.content;
         } catch { /* plain text body */ }
+        // Forwarder apps differ: accept the secret as a header, a ?key= on the URL, or a "secret" field.
+        const given = request.headers.get("x-upi-secret") ?? new URL(request.url).searchParams.get("key") ?? (typeof bodySecret === "string" ? bodySecret : null);
+        if (!sameSecret(cfg.secret, given)) throw new BillingError("Unauthorized.", 401);
         const credit = parseCreditSms(text);
         if (!credit) return json({ received: true, ignored: true });
         return json({ received: true, result: await repo.recordCredit(credit) });

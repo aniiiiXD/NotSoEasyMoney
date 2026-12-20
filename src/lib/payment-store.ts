@@ -9,7 +9,7 @@ export type GatewayOrder = { id: string; amount: number | string; currency: stri
 export type GatewayPayment = { id: string; order_id: string | null; amount: number | string; currency: string; status: string; captured: boolean; amount_refunded?: number };
 export type StoredOrder = {
   order_id: string; user_id: string; key_id: string; mode: PaymentMode; amount: number; currency: string;
-  status: "created" | "authorized" | "paid" | "failed" | "refunded"; payment_id: string | null; amount_refunded: number; provider?: PaymentProvider; credits?: number;
+  status: "created" | "authorized" | "paid" | "failed" | "refunded"; payment_id: string | null; amount_refunded: number; provider?: PaymentProvider; credits?: number; receipt?: string;
 };
 export type PaymentStore = ReturnType<typeof createPaymentStore>;
 
@@ -23,6 +23,10 @@ export function createPaymentStore(database: () => Pool = getDb) {
     },
     async pendingOrder(userId: string, keyId: string): Promise<StoredOrder | null> {
       return (await database().query<StoredOrder>("SELECT * FROM payment_orders WHERE user_id = $1 AND key_id = $2 AND status IN ('created', 'authorized') ORDER BY created_at DESC LIMIT 1", [userId, keyId])).rows[0] ?? null;
+    },
+    /** Receipt is unique and is what external partners see as external_order_id. */
+    async getOrderByReceipt(receipt: string): Promise<StoredOrder | null> {
+      return (await database().query<StoredOrder>("SELECT * FROM payment_orders WHERE receipt = $1", [receipt])).rows[0] ?? null;
     },
     async createOrder(userId: string, item: { keyId: string; mode: PaymentMode; amount: number; currency: string; provider?: PaymentProvider; credits?: number }, create: (receipt: string) => Promise<GatewayOrder>): Promise<StoredOrder | null> {
       return withTransaction(database(), async (client) => {

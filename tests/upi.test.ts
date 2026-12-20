@@ -153,3 +153,17 @@ test("each open order gets its own amount between 1 and 99 paise above the price
   for (let i = 0; i < 99; i++) { const amount = pickAmount(8000, seen)!; assert.equal(seen.has(amount), false); seen.add(amount); }
   assert.equal(pickAmount(8000, seen), null);
 });
+
+test("the bank-alert secret can also come from the URL or the message body, but never from a wrong value", async () => {
+  const sms = "Rs.80.37 credited to a/c XX1 by VPA a@b (UPI Ref No 628012345678)";
+  const url = (qs: string) => new Request(`https://pay.example.test/api/payments/upi/inbound${qs}`, { method: "POST", body: sms });
+  const { handlers, calls } = fixture();
+  assert.equal((await handlers.inbound(url(`?key=${config.secret}`))).status, 200);
+  assert.equal(calls.credits.length, 1);
+  assert.equal((await handlers.inbound(url("?key=wrong-wrong-wrong-wrong"))).status, 401);
+  assert.equal((await handlers.inbound(url(""))).status, 401);
+  const json = (secret: string) => new Request("https://pay.example.test/api/payments/upi/inbound", { method: "POST", body: JSON.stringify({ secret, text: sms }) });
+  assert.equal((await handlers.inbound(json(config.secret))).status, 200);
+  assert.equal((await handlers.inbound(json("nope-nope-nope-nope"))).status, 401);
+  assert.equal(calls.credits.length, 2);
+});

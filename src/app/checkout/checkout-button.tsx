@@ -13,9 +13,16 @@ type RazorpayOptions = {
 };
 type RazorpayInstance = { open: () => void; on: (event: "payment.failed", handler: (response: { error?: { description?: string } }) => void) => void };
 declare global { interface Window { Razorpay?: new (options: RazorpayOptions) => RazorpayInstance } }
+type Pack = { credits: number; amount: number; price: string };
 
-export default function CheckoutButton({ configured, testMode, amount, price }: { configured: boolean; testMode: boolean; amount: number; price: string }) {
+export default function CheckoutButton({ configured, testMode, amount, price, packs }: {
+  configured: boolean; testMode: boolean; amount: number; price: string; packs?: Pack[];
+}) {
   const router = useRouter();
+  const options: Pack[] = packs && packs.length > 1
+    ? [...packs].sort((a, b) => a.credits - b.credits)
+    : [{ credits: 1, amount, price }];
+  const [selected, setSelected] = useState(options[0]?.credits ?? 1);
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -23,6 +30,7 @@ export default function CheckoutButton({ configured, testMode, amount, price }: 
   const locked = useRef(false);
   const pending = useRef<PaymentResponse | null>(null);
   const [awaitingCapture, setAwaitingCapture] = useState(false);
+  const current = options.find((pack) => pack.credits === selected) ?? options[0];
 
   function release() { locked.current = false; setBusy(false); }
   function openIntroductions() { router.replace("/discover"); router.refresh(); }
@@ -65,8 +73,9 @@ export default function CheckoutButton({ configured, testMode, amount, price }: 
     let failed = false;
     try {
       if (!window.Razorpay) throw new Error("Checkout has not loaded. Refresh and try again.");
-      const order = await post("/api/create-order", { amount, currency: "INR" });
+      const order = await post("/api/create-order", { credits: current.credits, amount: current.amount, currency: "INR" });
       if (order.already_paid) { openIntroductions(); release(); return; }
+      if (order.redirect_url) { window.location.assign(order.redirect_url); return; }
       if (order.pending) { setAwaitingCapture(true); setMessage("Your earlier payment is awaiting confirmation. Check its status below before paying again."); release(); return; }
       const modal = new window.Razorpay({
         key: order.key_id, amount: order.amount, currency: order.currency, order_id: order.order_id,
@@ -89,9 +98,30 @@ export default function CheckoutButton({ configured, testMode, amount, price }: 
   return <>
     {configured && <Script src="https://checkout.razorpay.com/v1/checkout.js" strategy="afterInteractive" onReady={() => setReady(true)} onError={() => setError("Could not load checkout. Check your connection and refresh.")} />}
     {!configured && <p className={styles.notice} role="status">Payments are not available yet. Your profile is saved; please check back later.</p>}
+    {options.length > 1 && (
+      <div role="radiogroup" aria-label="Choose a pack" style={{ display: "flex", gap: 8, margin: "16px 0", flexWrap: "wrap", justifyContent: "center" }}>
+        {options.map((pack) => {
+          const active = pack.credits === current.credits;
+          const perIntro = pack.amount / pack.credits / 100;
+          return <button key={pack.credits} type="button" role="radio" aria-checked={active}
+            onClick={() => { if (!locked.current) setSelected(pack.credits); }}
+            disabled={busy || awaitingCapture}
+            style={{
+              cursor: "pointer", borderRadius: 10, padding: "10px 14px", minWidth: 92,
+              border: active ? "2px solid #2e8b57" : "1px solid #b9b7ad",
+              background: active ? "#e3f4ea" : "#fff", color: "#1d1d1b",
+              font: "inherit", textAlign: "center",
+            }}>
+            <div style={{ fontWeight: 600, fontSize: 14 }}>{pack.credits} {pack.credits > 1 ? "intros" : "intro"}</div>
+            <div style={{ fontSize: 13 }}>{pack.price}</div>
+            {pack.credits > 1 && <div style={{ fontSize: 11, color: "#6b6a63" }}>₹{perIntro.toFixed(0)}/intro</div>}
+          </button>;
+        })}
+      </div>
+    )}
     <div className={styles.paymentActions}>
       <button className={styles.primary} type="button" onClick={() => void checkout()} disabled={!configured || !ready || busy || awaitingCapture}>
-        {busy ? "Please wait…" : !ready && configured ? "Loading checkout…" : `Pay ${price}${testMode ? " · test mode" : ""}`}
+        {busy ? "Please wait…" : !ready && configured ? "Loading checkout…" : `Pay ${current.price}${testMode ? " · test mode" : ""}`}
       </button>
       <button className={styles.secondary} type="button" disabled={!configured || busy} onClick={() => void checkStatus()}>Already paid? Check status</button>
     </div>

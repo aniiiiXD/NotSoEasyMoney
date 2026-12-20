@@ -4,6 +4,7 @@ import { billingSettings, BillingError } from "./billing-config.ts";
 import { createPaymentStore, type GatewayOrder, type GatewayPayment, type PaymentStore, type StoredOrder } from "./payment-store.ts";
 import { isSameOrigin, readBytesWithLimit, readJsonWithLimit, RequestBodyTooLarge } from "./request.ts";
 import { preparePaymentCheckout } from "./payment-webhook.ts";
+import { flowFinanceConfig, ffCreateIntent, ffGetStatus, ffVerifyWebhook, type FFStatus } from "./flowfinance.ts";
 
 export type PaymentGateway = {
   orders: {
@@ -79,6 +80,65 @@ export function createPaymentHandlers(dependencies: {
     if (!userId) throw new BillingError("Sign in to continue.", 401);
     return userId;
   }
+
+  // --- Flow Finance hosted checkout -------------------------------------------
+  // Provider "flowfinance": the Razorpay order lives on Flow Finance's account.
+  // MM stores that order id, sends the browser to FF's checkout page, and only
+  // grants credit from FF's signed webhook or a signed status query.
+  const FF_KEY_ID = "flowfinance";
+
+  function ffStatusToGatewayPayment(status: FFStatus) {
+    return {
+      id: status.razorpay_payment_id || `ff_${status.razorpay_order_id}`,
+      order_id: status.razorpay_order_id as string,
+      amount: status.amount,
+      currency: status.currency,
+      status: status.status === "paid" ? "captured" : status.status === "refunded" ? "refunded" : "failed",
+      captured: status.status === "paid",
+    } as GatewayPayment;
+  }
+
+  async function createFlowFinanceOrder(request: Request, userId: string, item: ReturnType<typeof settings>, pack: { credits: number; amount: number }): Promise<Response> {
+    const cfg = flowFinanceConfig();
+    if (!cfg) throw new BillingError("Checkout is not configured yet. Your profile is saved; please try again later.", 503);
+    if (await store.hasAccess(userId, item.mode)) return json({ already_paid: true });
+
+    // Reconcile an abandoned checkout before creating another one.
+    const pending = await store.pendingOrder(userId, FF_KEY_ID);
+    if (pending) {
+      const status = await withinDeadline(ffGetStatus(cfg, pending.receipt ?? ""));
+      if (status) await store.applyPayment(ffStatusToGatewayPayment(status), item.mode);
+      if (await store.hasAccess(userId, item.mode)) return json({ already_paid: true });
+      const still = await store.getOrder(pending.order_id, userId);
+      if (still && (still.status === "created" || still.status === "authorized")) {
+        return json({ pending: true, order_id: still.order_id, redirect_url: `${cfg.url}/api/external/pay/by-order/${pending.receipt}` });
+      }
+    }
+
+    const origin = process.env.APP_URL?.trim().replace(/\/+$/, "") || new URL(request.url).origin;
+    const description = pack.credits > 1 ? `Mystery Match — ${pack.credits} new introductions` : "Mystery Match — one new introduction";
+    const order = await store.createOrder(
+      userId,
+      { keyId: FF_KEY_ID, mode: item.mode, amount: pack.amount, currency: "INR", provider: "flowfinance", credits: pack.credits },
+      (receipt) => withinDeadline(ffCreateIntent(cfg, {
+        external_order_id: receipt,
+        amount: pack.amount,
+        credits: pack.credits,
+        description,
+        callback_url: `${origin}/api/payments/flowfinance/callback`,
+        webhook_url: `${origin}/api/payments/flowfinance/webhook`,
+      })).then((intent) => ({ id: intent.razorpay_order_id, amount: intent.amount, currency: intent.currency })),
+    );
+    if (!order) return json({ already_paid: true });
+    return json({
+      order_id: order.order_id,
+      amount: order.amount,
+      currency: order.currency,
+      credits: pack.credits,
+      provider: "flowfinance",
+      redirect_url: `${cfg.url}/api/external/pay/by-order/${order.receipt}`,
+    });
+  }
   async function reconcile(order: StoredOrder, api: PaymentGateway) {
     const payments = await withinDeadline(api.orders.fetchPayments(order.order_id));
     for (const payment of payments.items) {
@@ -93,7 +153,14 @@ export function createPaymentHandlers(dependencies: {
         const userId = await signedIn(request);
         const body = await readBody(request);
         const item = settings();
-        if (!item.enabled || item.provider !== "razorpay") throw new BillingError("Paid introductions are not enabled.", 403);
+        if (!item.enabled || item.provider !== "razorpay" && item.provider !== "flowfinance") throw new BillingError("Paid introductions are not enabled.", 403);
+        if (item.provider === "flowfinance") {
+          const requestedCredits = typeof body.credits === "number" && Number.isInteger(body.credits) && body.credits >= 1 ? body.credits : 1;
+          const pack = item.packs.find((candidate) => candidate.credits === requestedCredits);
+          if (!pack) throw new BillingError("Choose a valid pack.", 400);
+          if (body.amount !== undefined && (typeof body.amount !== "number" || body.amount !== pack.amount)) throw new BillingError("The price has changed. Refresh checkout and try again.", 400);
+          return createFlowFinanceOrder(request, userId, item, pack);
+        }
         if (body.amount !== undefined && (typeof body.amount !== "number" || !Number.isSafeInteger(body.amount) || body.amount < 100)) throw new BillingError("Amount must be an integer of at least 100 paise.", 400);
         if (body.amount !== undefined && body.amount !== item.amount) throw new BillingError("The price has changed. Refresh checkout and try again.", 400);
         if (body.currency !== undefined && body.currency !== "INR") throw new BillingError("Only INR is supported.", 400);
@@ -140,6 +207,18 @@ export function createPaymentHandlers(dependencies: {
         const item = settings();
         if (!item.enabled) return json({ access: true, enabled: false });
         if (await store.hasAccess(userId, item.mode)) return json({ access: true, enabled: true, status: "paid" });
+        if (item.provider === "flowfinance") {
+          const pending = await store.pendingOrder(userId, FF_KEY_ID);
+          if (pending) {
+            const cfg = flowFinanceConfig();
+            if (cfg) {
+              const status = await withinDeadline(ffGetStatus(cfg, pending.receipt ?? ""));
+              if (status) await store.applyPayment(ffStatusToGatewayPayment(status), item.mode);
+            }
+          }
+          const order = pending ? await store.getOrder(pending.order_id, userId) : null;
+          return json({ access: await store.hasAccess(userId, item.mode), enabled: true, status: order?.status });
+        }
         const credentials = config();
         const pending = await store.pendingOrder(userId, credentials.keyId);
         if (pending) await reconcile(pending, gateway(credentials));
@@ -164,6 +243,37 @@ export function createPaymentHandlers(dependencies: {
         if (payment.id !== paymentId) throw new BillingError("Unexpected payment response.", 400);
         const saved = await store.applyPayment(payment, settings().mode);
         return json({ received: true, ignored: !saved });
+      } catch (error) { return failure(error); }
+    },
+
+    /** Flow Finance -> MM signed server-to-server event. Grants money state only. */
+    async flowfinanceWebhook(request: Request): Promise<Response> {
+      try {
+        const cfg = flowFinanceConfig();
+        if (!cfg) return json({ received: true, ignored: true });
+        const raw = new TextDecoder("utf-8", { fatal: true }).decode(await readBytesWithLimit(request, 65536));
+        if (!ffVerifyWebhook(cfg, raw, request.headers.get("x-ff-timestamp"), request.headers.get("x-ff-signature"))) {
+          throw new BillingError("Invalid webhook signature.", 400);
+        }
+        const event = JSON.parse(raw) as {
+          type?: string; external_order_id?: string; status?: string;
+          amount?: number; currency?: string; razorpay_order_id?: string; razorpay_payment_id?: string;
+        };
+        if (!event.external_order_id || !/^mm_[a-f0-9]{32}$/.test(event.external_order_id)) {
+          return json({ received: true, ignored: true });
+        }
+        const order = await store.getOrderByReceipt(event.external_order_id);
+        if (!order) return json({ received: true, ignored: true });
+        const status = event.status === "paid" ? "captured" : event.status === "refunded" ? "refunded" : "failed";
+        await store.applyPayment({
+          id: event.razorpay_payment_id || `ff_${order.order_id}`,
+          order_id: order.order_id,
+          amount: Number(event.amount ?? order.amount),
+          currency: event.currency || order.currency,
+          status,
+          captured: status === "captured",
+        } as GatewayPayment, settings().mode);
+        return json({ received: true });
       } catch (error) { return failure(error); }
     },
   };

@@ -64,6 +64,7 @@ function fixture(options: { tx?: PayuTransaction; pending?: StoredOrder | null; 
     async hasAccess() { return false; },
     async pendingOrder() { return options.pending ?? null; },
     async getOrder(id, owner) { return current && id === current.order_id && (!owner || owner === current.user_id) ? current : null; },
+    async getOrderByReceipt() { return current; },
     async createOrder(_user, item, create) { calls.created++; assert.equal(item.provider, "payu"); assert.equal(item.amount, 2000); const made = await create("r"); assert.match(made.id, /^pu[a-f0-9]{22}$/); return order({ order_id: made.id }); },
     async failPending() { calls.failPending++; },
     async applyPayment(payment) { calls.applied.push(payment); current = { ...order(), status: payment.status === "captured" ? "paid" : "failed" }; return current; },
@@ -103,7 +104,7 @@ test("checkout start returns signed fields built from the server's price", async
 });
 
 test("live mode posts to PayU's production endpoint", async () => {
-  const h = createPayuHandlers({ store: fixture().handlers && ({ async hasAccess() { return false; }, async pendingOrder() { return null; }, async getOrder() { return null; }, async failPending() {}, async applyPayment() { return null; }, async createOrder(_u, _i, create) { const m = await create("r"); return order({ order_id: m.id, mode: "live" }); } }) as PaymentStore,
+  const h = createPayuHandlers({ store: fixture().handlers && ({ async hasAccess() { return false; }, async pendingOrder() { return null; }, async getOrder() { return null; }, async getOrderByReceipt() { return null; }, async failPending() {}, async applyPayment() { return null; }, async createOrder(_u, _i, create) { const m = await create("r"); return order({ order_id: m.id, mode: "live" }); } }) as PaymentStore,
     getConfig: () => ({ ...config, mode: "live" }), origin: () => "https://pay.example.test", getUserId: async () => "google:owner", getSettings: () => billingSettings({ ...env, PAYU_ENV: "live" }) });
   const data = await (await h.createOrder(post("/api/payments/payu/create", { email: "a@b.co", phone: "9876543210" }))).json() as { action: string };
   assert.equal(data.action, "https://secure.payu.in/_payment");

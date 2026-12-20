@@ -28,6 +28,7 @@ function fixture() {
   const store: PaymentStore = {
     async hasAccess() { return order.status === "paid"; }, async pendingOrder() { return null; }, async failPending() {},
     async getOrder(id, owner) { return id === orderId && (!owner || owner === order.user_id) ? order : null; },
+    async getOrderByReceipt(receipt) { return receipt === order.receipt ? order : null; },
     async createOrder(_userId, _item, create) { await create("mm_testReceipt"); return order; },
     async applyPayment() { applies++; return { ...order, status: "paid" }; },
   };

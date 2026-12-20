@@ -1,5 +1,5 @@
 export type PaymentMode = "test" | "live";
-export type PaymentProvider = "razorpay" | "payu" | "upi";
+export type PaymentProvider = "razorpay" | "payu" | "upi" | "flowfinance";
 export type Pack = { credits: number; amount: number };
 export class BillingError extends Error {
   readonly status: number;
@@ -28,8 +28,16 @@ export function billingSettings(env: Record<string, string | undefined> = proces
   const amount = Number(price);
   if (enabled && (!/^\d+$/.test(price) || !Number.isSafeInteger(amount) || amount < 100 || amount > 10000000)) throw new BillingError("Payment pricing is not configured. Please contact support.", 503);
   const requested = env.PAYMENT_PROVIDER?.trim().toLowerCase() || "razorpay";
-  if (!["razorpay", "payu", "upi"].includes(requested)) throw new BillingError("Payment access is temporarily unavailable.", 503);
+  if (!["razorpay", "payu", "upi", "flowfinance"].includes(requested)) throw new BillingError("Payment access is temporarily unavailable.", 503);
   const provider = requested as PaymentProvider;
+  if (provider === "flowfinance") {
+    // Hosted checkout handled by Flow Finance (its Razorpay account). Mode
+    // must be set by the operator to match Flow Finance's key mode.
+    const mode: PaymentMode = env.FLOWFINANCE_MODE?.trim().toLowerCase() === "test" ? "test" : "live";
+    const packs = enabled ? parsePacks(env.FLOWFINANCE_PACKS) : [{ credits: 1, amount }];
+    const configured = /^https?:\/\//.test(env.FLOWFINANCE_URL?.trim() || "") && (env.FLOWFINANCE_SHARED_SECRET?.trim().length ?? 0) >= 32;
+    return { enabled, amount: packs[0].amount, currency: "INR", mode, configured, provider, packs } as const;
+  }
   if (provider === "upi") {
     const packs = enabled ? parsePacks(env.UPI_PACKS) : [{ credits: 1, amount }];
     const mode: PaymentMode = env.UPI_ENV?.trim().toLowerCase() === "live" ? "live" : "test";
