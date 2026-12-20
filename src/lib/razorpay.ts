@@ -93,7 +93,7 @@ export function createPaymentHandlers(dependencies: {
         const userId = await signedIn(request);
         const body = await readBody(request);
         const item = settings();
-        if (!item.enabled) throw new BillingError("Paid introductions are not enabled.", 403);
+        if (!item.enabled || item.provider !== "razorpay") throw new BillingError("Paid introductions are not enabled.", 403);
         if (body.amount !== undefined && (typeof body.amount !== "number" || !Number.isSafeInteger(body.amount) || body.amount < 100)) throw new BillingError("Amount must be an integer of at least 100 paise.", 400);
         if (body.amount !== undefined && body.amount !== item.amount) throw new BillingError("The price has changed. Refresh checkout and try again.", 400);
         if (body.currency !== undefined && body.currency !== "INR") throw new BillingError("Only INR is supported.", 400);

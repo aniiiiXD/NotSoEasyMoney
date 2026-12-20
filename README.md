@@ -68,6 +68,19 @@ Endpoints: `POST /api/create-order` (signed in, flag on, complete profile), `POS
 
 The payment tests require a migrated, isolated `mm_test_` Postgres database. Run `node --test tests/billing-config.test.ts tests/razorpay.test.ts` for isolated unit tests, and use the test database environment for `tests/payments.test.ts`. `scripts/e2e-billing.mjs --setup` prepares local browser onboarding with simulated identities and real Razorpay test orders; `--verify` checks capture, access control and simulated signed-webhook replay against the real provider API. It refuses non-test databases, non-local app origins and live keys.
 
+## PayU India checkout
+
+Set `PAYMENT_PROVIDER=payu` to take payments through PayU instead of Razorpay. Orders share the same table and the same one-payment-one-introduction rules; only the gateway changes. Configuration:
+
+```dotenv
+PAYMENT_PROVIDER=payu
+PAYU_KEY=       # merchant key from the PayU dashboard
+PAYU_SALT=      # merchant salt, server-side only
+PAYU_ENV=test   # switch to live only after PayU approves the account
+```
+
+Flow: the member enters an email and mobile number (PayU requires them; the app passes them to PayU and does not store them), `POST /api/payments/payu/create` returns signed fields, and the browser posts them to PayU's hosted page. PayU sends the browser back to `POST /api/payments/payu/return`, which checks PayU's SHA-512 response hash and then asks PayU's `verify_payment` API for the real status and amount before granting anything. `POST /api/payments/payu/webhook` does the same for server-to-server notifications; add that URL (`https://<your domain>/api/payments/payu/webhook`) for success, failure and refund events in the PayU dashboard. `POST /api/payments/payu/status` lets a member re-check a payment. Each attempt uses a new transaction ID; a late success on an abandoned attempt is still credited. Start in test mode with PayU's test key and salt. Refunds should be issued from the PayU dashboard; the order is marked refunded the next time PayU reports it.
+
 ## Influencer referrals
 
 The unlisted `/admin/referrals` dashboard lets anyone with the URL create links, view click, signup, payment, and completed-profile counts, open QR codes, and disable or re-enable invitations. Keep the URL private if you do not want other people to manage links. The support inbox remains protected by `REFERRAL_ADMIN_USER_IDS`; set it to a comma-separated list of the exact authenticated Google user IDs (`google:` followed by the provider subject). Set `APP_URL` to the public HTTPS origin, or a loopback HTTP origin for local testing; it determines the invitation and QR destinations.

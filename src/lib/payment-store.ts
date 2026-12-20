@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Pool } from "pg";
 import { getDb, withTransaction } from "./db.ts";
-import { BillingError, type PaymentMode } from "./billing-config.ts";
+import { BillingError, type PaymentMode, type PaymentProvider } from "./billing-config.ts";
 import { getOwnProfile } from "./local-matching.ts";
 import { hasAnswers } from "./personality.ts";
 
@@ -9,7 +9,7 @@ export type GatewayOrder = { id: string; amount: number | string; currency: stri
 export type GatewayPayment = { id: string; order_id: string | null; amount: number | string; currency: string; status: string; captured: boolean; amount_refunded?: number };
 export type StoredOrder = {
   order_id: string; user_id: string; key_id: string; mode: PaymentMode; amount: number; currency: string;
-  status: "created" | "authorized" | "paid" | "failed" | "refunded"; payment_id: string | null; amount_refunded: number;
+  status: "created" | "authorized" | "paid" | "failed" | "refunded"; payment_id: string | null; amount_refunded: number; provider?: PaymentProvider;
 };
 export type PaymentStore = ReturnType<typeof createPaymentStore>;
 
@@ -24,7 +24,7 @@ export function createPaymentStore(database: () => Pool = getDb) {
     async pendingOrder(userId: string, keyId: string): Promise<StoredOrder | null> {
       return (await database().query<StoredOrder>("SELECT * FROM payment_orders WHERE user_id = $1 AND key_id = $2 AND status IN ('created', 'authorized') ORDER BY created_at DESC LIMIT 1", [userId, keyId])).rows[0] ?? null;
     },
-    async createOrder(userId: string, item: { keyId: string; mode: PaymentMode; amount: number; currency: string }, create: (receipt: string) => Promise<GatewayOrder>): Promise<StoredOrder | null> {
+    async createOrder(userId: string, item: { keyId: string; mode: PaymentMode; amount: number; currency: string; provider?: PaymentProvider }, create: (receipt: string) => Promise<GatewayOrder>): Promise<StoredOrder | null> {
       return withTransaction(database(), async (client) => {
         // Serialize checkout starts across tabs/instances and against account deletion.
         if (!(await client.query("SELECT user_id FROM app_users WHERE user_id = $1 FOR UPDATE", [userId])).rowCount) throw new BillingError("Sign in again to continue.", 401);
@@ -35,9 +35,14 @@ export function createPaymentStore(database: () => Pool = getDb) {
         if (pending.rows[0]) return pending.rows[0];
         const receipt = `mm_${randomUUID().replaceAll("-", "")}`;
         const order = await create(receipt);
-        if (!/^order_[a-zA-Z0-9]+$/.test(order.id) || Number(order.amount) !== item.amount || order.currency !== item.currency) throw new Error("Unexpected order response.");
-        return (await client.query<StoredOrder>("INSERT INTO payment_orders (order_id, user_id, receipt, key_id, mode, amount, currency) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *", [order.id, userId, receipt, item.keyId, item.mode, item.amount, item.currency])).rows[0];
+        const idPattern = item.provider === "payu" ? /^pu[a-f0-9]{22}$/ : /^order_[a-zA-Z0-9]+$/;
+        if (!idPattern.test(order.id) || Number(order.amount) !== item.amount || order.currency !== item.currency) throw new Error("Unexpected order response.");
+        return (await client.query<StoredOrder>("INSERT INTO payment_orders (order_id, user_id, receipt, key_id, mode, amount, currency, provider) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *", [order.id, userId, receipt, item.keyId, item.mode, item.amount, item.currency, item.provider ?? "razorpay"])).rows[0];
       });
+    },
+    /** An unpaid checkout the member abandoned; a late success can still be applied to it. */
+    async failPending(userId: string, keyId: string): Promise<void> {
+      await database().query("UPDATE payment_orders SET status = 'failed', updated_at = now() WHERE user_id = $1 AND key_id = $2 AND status IN ('created', 'authorized')", [userId, keyId]);
     },
     async applyPayment(payment: GatewayPayment, mode: PaymentMode): Promise<StoredOrder | null> {
       return withTransaction(database(), async (client) => {

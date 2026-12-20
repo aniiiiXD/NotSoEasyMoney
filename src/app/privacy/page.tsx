@@ -20,7 +20,7 @@ export default function PrivacyPage() {
         <li><strong>Email and password.</strong> If you sign up with email instead of Google, we store your email address and a salted one-way hash of your password (never the password itself). The email is used only to sign you in; it is not verified, not shown to other members, and not used for marketing. We can’t yet reset forgotten passwords.</li>
         <li><strong>Profile.</strong> Nickname, age, gender, who you want to meet and the age range, and your questionnaire answers. Answers are used to rank introductions.</li>
         <li><strong>Activity.</strong> Your likes and passes, chats and message text, blocks and reports, and the Instagram handle if you choose to share one.</li>
-        <li><strong>Payments.</strong> Order and payment identifiers, amounts, status and refunds. Razorpay collects your UPI, card or bank details directly; we never see or store them.</li>
+        <li><strong>Payments.</strong> Order and payment identifiers, amounts, status and refunds. Our payment providers (Razorpay or PayU) collect your UPI, card or bank details directly; we never see or store them. When you pay through PayU you enter your email and mobile number at checkout; we pass them to PayU for your receipt and do not store them.</li>
         <li><strong>Support.</strong> The email and message you send in a support ticket.</li>
         <li><strong>Referrals.</strong> If you arrive through an invitation link or QR code, we store the code and link it to your account when you first sign up.</li>
         <li><strong>Operational logs.</strong> One event per request with its type, timing and outcome, kept for 90 days to run and fix the service. These contain no message text or profile answers.</li>
@@ -41,7 +41,7 @@ export default function PrivacyPage() {
       <p>Other members see your nickname only. They do not see your name, email, photo, Google details or questionnaire answers. A chat partner sees your messages. Your Instagram handle is shown to someone only after both of you choose to share one. Anything you write in a chat is visible to the person you are chatting with, who could copy or share it.</p>
 
       <h2>5. Who we share data with</h2>
-      <p>We use service providers who process data for us: Google (sign-in), Neon (database hosting), Vercel (application hosting) and Razorpay (payments). We may also disclose information when the law requires it or to protect people’s safety and our rights. Some of these providers store data outside India.</p>
+      <p>We use service providers who process data for us: Google (sign-in), Neon (database hosting), Vercel (application hosting) and our payment providers, Razorpay and PayU. We may also disclose information when the law requires it or to protect people’s safety and our rights. Some of these providers store data outside India.</p>
 
       <h2>6. Security</h2>
       <p>Data is encrypted in transit and stored in a hosted database with restricted access. Chats and profiles are <strong>not</strong> end-to-end encrypted, so we and our hosting providers can technically access them. No system is perfectly secure, so please do not share sensitive information in chats.</p>
