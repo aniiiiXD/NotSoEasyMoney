@@ -14,7 +14,8 @@
     "referrals": "node --env-file-if-exists=.env.local scripts/referrals.mjs",
     "safety-reports": "node --env-file-if-exists=.env.local scripts/safety-reports.mjs",
     "payments:setup": "node --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/setup-payments.mjs",
-    "upi": "node --env-file-if-exists=.env.local scripts/upi.mjs"
+    "upi": "node --env-file-if-exists=.env.local scripts/upi.mjs",
+    "vercel-build": "node scripts/migrate-on-deploy.mjs && next build"
   },
   "dependencies": {
     "@vercel/functions": "^3.10.2",
