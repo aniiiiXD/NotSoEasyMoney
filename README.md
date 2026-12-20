@@ -31,6 +31,10 @@ Google sign-in is configured on the production deployment and has been tested th
 
 For local development, create a Google OAuth **Web application** client, add your Google account as a test user if the app is in testing, and register the exact callback URL for your local host and port, such as `http://127.0.0.1:3002/api/auth/callback/google`. Add the client ID and secret as `AUTH_GOOGLE_ID` and `AUTH_GOOGLE_SECRET` in `.env.local` and restart. Leave `AUTH_URL` and `NEXTAUTH_URL` unset for this local setup. Google identity details are not shown in blind introductions; the application uses the provider subject to associate the login with the account.
 
+## Email and password sign-in
+
+Members can also create an account with an email address and password (10–128 characters) on `/sign-in?mode=signup`. Passwords are hashed with salted scrypt and stored in `password_accounts` (migration 009); account IDs look like `password:<uuid>`. Five wrong passwords lock the account for 15 minutes. The email is not verified and there is **no password reset** yet, because the app has no email service; adding one (and email verification) is the next step. It needs only `DATABASE_URL` and `AUTH_SECRET`, not Google credentials.
+
 ## Paid introductions and Razorpay UPI checkout
 
 The payment gate is **off by default**. When enabled, the questionnaire discloses the price per introduction from its first screen and again before the final button. The final button saves the profile and opens `/checkout`; cancelling or losing the network preserves the saved profile. Checkout uses Razorpay Standard Web Checkout, including UPI when enabled on the merchant account. No subscription is created and no match is guaranteed.

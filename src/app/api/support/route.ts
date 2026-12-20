@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { auth } from "@/auth";
 import { getDb, withTransaction } from "@/lib/db";
+import { isManagedUserId } from "@/lib/user-id";
 import { isSameOrigin, readJsonWithLimit, RequestBodyTooLarge } from "@/lib/request";
 
 export async function POST(request: Request) {
@@ -15,7 +16,7 @@ export async function POST(request: Request) {
   if (typeof email !== "string" || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) || email.trim().length > 254 || typeof message !== "string" || message.trim().length < 10 || message.trim().length > 2000) return Response.json({ error: "Enter a valid email and a message of 10–2000 characters." }, { status: 400 });
   try {
     const result = await withTransaction(getDb(), async (client) => {
-      if (userId.startsWith("google:")) {
+      if (isManagedUserId(userId)) {
         const account = await client.query("SELECT user_id FROM app_users WHERE user_id = $1 FOR UPDATE", [userId]);
         if (!account.rowCount) throw new Error("Account unavailable");
       }

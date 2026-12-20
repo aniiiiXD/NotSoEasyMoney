@@ -80,3 +80,16 @@
   .brand { font-size: 21px; }
   .card { margin-top: 64px; padding: 42px; }
 }
+
+.divider { display: flex; align-items: center; gap: 12px; margin: 22px 0 16px; color: #888984; font-size: 12px; }
+.divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: #e8e6e1; }
+.emailForm { display: grid; gap: 14px; }
+.emailForm label { display: grid; gap: 6px; color: #55554f; font-size: 13px; font-weight: 600; }
+.emailForm input[type="email"], .emailForm input[type="password"] { min-height: 44px; padding: 0 12px; border: 1px solid #dededb; border-radius: 5px; background: #fff; color: #242423; font: inherit; font-size: 15px; font-weight: 400; }
+.emailForm input:focus-visible { outline: 2px solid #625b81; outline-offset: 1px; }
+.emailForm .check { display: block; font-weight: 400; line-height: 1.55; color: #6f706c; }
+.emailForm .check input { margin-right: 8px; }
+.emailForm .check a, .switch a { color: #625b81; font-weight: 650; text-decoration: underline; text-underline-offset: 3px; }
+.primary { min-height: 44px; border: 1px solid #242423; border-radius: 5px; background: #242423; color: #fff; font-size: 14px; font-weight: 650; cursor: pointer; }
+.primary:hover { background: #3a3a38; }
+.switch { margin: 16px 0 0; color: #6f706c; font-size: 13px; }

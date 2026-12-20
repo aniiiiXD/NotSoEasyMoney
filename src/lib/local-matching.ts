@@ -3,6 +3,7 @@ import { Buffer } from "node:buffer";
 import type { Pool, PoolClient } from "pg";
 import { recordEventInTransaction, recordRoomEventInTransaction } from "./analytics.ts";
 import { lockProfiles, withTransaction } from "./db.ts";
+import { isManagedUserId } from "./user-id.ts";
 import { isEligiblePair, rankCandidates, type Candidate, type MatchingProfile } from "./matching.ts";
 import { emptyAnswers, normalizeAnswers, parsePersonalityAnswers, QUESTIONNAIRE_VERSION, type PersonalityAnswers, type PersonalityVector } from "./personality.ts";
 import { isReservedDemoIdentity, sameMatchingPool } from "./demo.ts";
@@ -82,7 +83,7 @@ export async function saveProfile(db: Pool, userId: string, value: unknown): Pro
   const profile = parseProfileInput(value);
   const vector = normalizeAnswers(profile.answers);
   return withTransaction(db, async (client) => {
-    if (userId.startsWith("google:")) {
+    if (isManagedUserId(userId)) {
       const account = await client.query("SELECT user_id FROM app_users WHERE user_id = $1 FOR UPDATE", [userId]);
       if (!account.rowCount) throw new Error("Account unavailable");
     }

@@ -1,9 +1,15 @@
 import type { NextAuthConfig } from "next-auth";
 import Google from "next-auth/providers/google";
+import { isManagedUserId } from "./user-id.ts";
 
 // Google accounts require both OAuth credentials and persistent storage.
 export function googleSignInAvailable(env: Record<string, string | undefined> = process.env): boolean {
   return Boolean(env.DATABASE_URL?.trim() && env.AUTH_GOOGLE_ID?.trim() && env.AUTH_GOOGLE_SECRET?.trim());
+}
+
+// Email + password accounts need only hosted storage and a signing secret.
+export function passwordSignInAvailable(env: Record<string, string | undefined> = process.env): boolean {
+  return Boolean(env.DATABASE_URL?.trim() && env.AUTH_SECRET?.trim());
 }
 
 // Browsers share cookies across ports. Namespace development cookies so an
@@ -71,7 +77,7 @@ export function createAuthCallbacks({ readPendingReferral, registerGoogleAccount
     ...authCallbacks,
     async jwt(params) {
       const token = authCallbacks.jwt(params);
-      if (!token || (typeof token.userId === "string" && !token.userId.startsWith("google:"))) return null;
+      if (!token || (typeof token.userId === "string" && !isManagedUserId(token.userId))) return null;
       if (params.account?.provider === "google" && typeof token.userId === "string") {
         try {
           const code = await readPendingReferral();
@@ -84,7 +90,14 @@ export function createAuthCallbacks({ readPendingReferral, registerGoogleAccount
           throw new Error("Account registration could not be completed.");
         }
       }
-      if (typeof token.userId === "string" && token.userId.startsWith("google:") && !params.account) {
+      if (params.account?.provider === "credentials" && typeof token.userId === "string") {
+        // The account row was created at signup; bind the session to its current version.
+        try {
+          token.accountVersion = await accountVersion(token.userId);
+          if (!token.accountVersion) return null;
+        } catch { return null; }
+      }
+      if (typeof token.userId === "string" && !params.account) {
         try {
           if (typeof token.accountVersion !== "string" || token.accountVersion !== await accountVersion(token.userId)) return null;
         } catch { return null; }

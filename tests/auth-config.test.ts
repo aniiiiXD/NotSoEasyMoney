@@ -35,7 +35,7 @@ test("Google provider requests only the basic profile scope and checks all OAuth
 });
 
 test("sign-in errors are helpful without reflecting untrusted values", () => {
-  assert.match(signInErrorMessage("CredentialsSignin")!, /handle or passphrase/);
+  assert.match(signInErrorMessage("CredentialsSignin")!, /email or password/);
   assert.match(signInErrorMessage("OAuthCallbackError")!, /cancelled or couldn’t be completed/);
   assert.match(signInErrorMessage("Configuration")!, /isn’t set up/);
   assert.equal(signInErrorMessage(undefined), undefined);

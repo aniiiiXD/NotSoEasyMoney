@@ -1,11 +1,14 @@
 import NextAuth from "next-auth";
+import Credentials from "next-auth/providers/credentials";
 import { cookies } from "next/headers";
 import { getDb } from "@/lib/db";
 import { recordEvent } from "@/lib/analytics";
 import { REFERRAL_COOKIE, registerGoogleAccount, verifyReferralCode } from "@/lib/referrals";
-import { createAuthCallbacks, googleProvider, googleSignInAvailable, localAuthCookies } from "@/lib/auth-config";
+import { authenticatePassword } from "@/lib/password-accounts";
+import { createAuthCallbacks, googleProvider, googleSignInAvailable, localAuthCookies, passwordSignInAvailable } from "@/lib/auth-config";
 
 export const googleConfigured = googleSignInAvailable();
+export const passwordConfigured = passwordSignInAvailable();
 export const authConfigured = Boolean(process.env.AUTH_SECRET?.trim());
 export const { handlers, auth, signIn, signOut } = NextAuth({
   secret: process.env.AUTH_SECRET,
@@ -14,7 +17,13 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   session: { strategy: "jwt" },
   providers: [
     ...(googleConfigured ? [googleProvider(process.env.AUTH_GOOGLE_ID!, process.env.AUTH_GOOGLE_SECRET!)] : []),
-
+    ...(passwordSignInAvailable() ? [Credentials({
+      credentials: { email: {}, password: {} },
+      async authorize(credentials) {
+        const userId = await authenticatePassword(getDb(), credentials?.email, credentials?.password);
+        return userId ? { id: userId } : null;
+      },
+    })] : []),
   ],
   callbacks: createAuthCallbacks({
     async readPendingReferral() {
