@@ -7,6 +7,7 @@ import { hasAnswers } from "@/lib/personality";
 import { matchWithoutAnswers } from "@/lib/quiz-config";
 import { discoveryAccess } from "@/lib/discovery-access";
 import { formatPaymentAmount } from "@/lib/billing-config";
+import { introStatus } from "@/lib/credits";
 import CheckoutButton from "./checkout-button";
 import PayuCheckout from "./payu-checkout";
 import UpiCheckout from "./upi-checkout";
@@ -20,10 +21,11 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
   const profile = await getOwnProfile(getDb(), userId);
   if (!profile || (!matchWithoutAnswers() && !hasAnswers(profile.answers))) redirect("/join?edit=1");
   const access = await discoveryAccess(userId);
-  if (access.allowed) redirect("/discover");
+  if (!access.enabled) redirect("/discover");
   const { payment } = await searchParams;
   const price = formatPaymentAmount(access.amount);
   const testMode = access.mode === "test";
+  const status = access.enabled ? await introStatus(userId, access.mode) : null;
   return <main className={styles.page}>
     <header className={styles.header}><div className={styles.headerTop}>
       <Link className={styles.wordmark} href="/">Mystery Match</Link>
@@ -31,16 +33,16 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
     </div></header>
     <section className={styles.narrow}>
       <div className={styles.intro}>
-        <p className={styles.kicker}>{testMode ? "TEST MODE · NO REAL CHARGE" : "ONE INTRO"}</p>
-        <h1>Get your next intro</h1>
-        <p>Each intro shows you one new person. {price} each. Your profile is saved, so you can come back anytime.</p>
+        <p className={styles.kicker}>{testMode ? "TEST MODE · NO REAL CHARGE" : "BUY INTROS"}</p>
+        <h1>{status && status.left > 0 ? "Buy more intros" : "Get your intros"}</h1>
+        <p>{price} = 1 intro = 1 new person to meet. Buy as many as you like.{access.packs.length > 1 ? " The more you buy, the less each one costs." : ""}</p>
+        {status && <p><strong>You have {status.left} {status.left === 1 ? "intro" : "intros"} left.</strong> Bought {status.bought}, used {status.used}.</p>}
       </div>
-      <dl className={styles.paymentSummary}><div><dt>One intro</dt><dd>{price}</dd></div></dl>
-      <p className={styles.helper}>One person per payment. A match is not guaranteed. Unused intros stay saved. No subscription.</p>
+      <p className={styles.helper}>A match is not guaranteed. Unused intros stay saved. No subscription.</p>
       {access.provider === "upi"
-        ? <UpiCheckout configured={access.configured} testMode={testMode} packs={access.packs.map(pack => ({ ...pack, price: formatPaymentAmount(pack.amount) }))} />
+        ? <UpiCheckout paidBought={status?.paidBought ?? 0} configured={access.configured} testMode={testMode} packs={access.packs.map(pack => ({ ...pack, price: formatPaymentAmount(pack.amount) }))} />
         : access.provider === "flowfinance"
-        ? <CheckoutButton configured={access.configured} testMode={testMode} amount={access.amount} price={price} packs={access.packs.map(pack => ({ ...pack, price: formatPaymentAmount(pack.amount) }))} />
+        ? <CheckoutButton paidBought={status?.paidBought ?? 0} configured={access.configured} testMode={testMode} amount={access.amount} price={price} packs={access.packs.map(pack => ({ ...pack, price: formatPaymentAmount(pack.amount) }))} />
         : access.provider === "payu"
         ? <PayuCheckout configured={access.configured} testMode={testMode} price={price} notice={payment} />
         : <CheckoutButton configured={access.configured} testMode={testMode} amount={access.amount} price={price} />}

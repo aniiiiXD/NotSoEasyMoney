@@ -218,3 +218,12 @@ test("signals nudge close calls: hello-first and recent activity up, crowded can
   const flat = rankCandidates(viewer, [near("c", "a", { pendingHellos: 50 }), near("d", "b")]);
   assert.deepEqual(flat.map((c) => c.candidateId), ["a", "b"]);
 });
+
+test("priority members rank above otherwise equal candidates, but never above a closer scored match", () => {
+  const viewer = profile("viewer");
+  const near = (id: string, token: string, signals?: object) => ({ ...candidate(id, token), signals } as CandidateInput);
+  const ranked = rankCandidates(viewer, [near("plain", "p1"), near("prio", "p2", { priority: true })]);
+  assert.deepEqual(ranked.map((c) => c.candidateId), ["p2", "p1"]);
+  const bare = rankCandidates(viewer, [{ ...candidate("bare", "b1", { vector: firstAnswers(0) }), signals: { priority: true } } as CandidateInput, near("scored", "s1")], { allowWithoutAnswers: true });
+  assert.deepEqual(bare.map((c) => c.candidateId), ["s1", "b1"]);
+});

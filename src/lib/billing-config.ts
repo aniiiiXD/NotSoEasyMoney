@@ -58,3 +58,19 @@ export function billingSettings(env: Record<string, string | undefined> = proces
 export function formatPaymentAmount(amount: number): string {
   return new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 }).format(amount / 100);
 }
+
+/** Buying this many intros in total makes a member a Priority member: they are shown first to others. */
+export const PRIORITY_MIN_INTROS = 4;
+/** Most intros one payment can buy. */
+export const MAX_INTROS_PER_ORDER = 50;
+
+/**
+ * Price for any quantity. The per-intro rate steps down at each configured pack size
+ * ("1:2000,5:8000,10:15000" means ₹20 each, ₹16 each from 5, ₹15 each from 10).
+ * Returns null for an invalid quantity.
+ */
+export function priceFor(packs: readonly Pack[], credits: number): Pack | null {
+  if (!Number.isInteger(credits) || credits < 1 || credits > MAX_INTROS_PER_ORDER || packs.length === 0) return null;
+  const tier = [...packs].sort((a, b) => a.credits - b.credits).filter(pack => pack.credits <= credits).at(-1) ?? [...packs].sort((a, b) => a.credits - b.credits)[0];
+  return { credits, amount: Math.round(tier.amount / tier.credits) * credits };
+}

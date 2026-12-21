@@ -11,14 +11,14 @@ export async function creditsLeft(userId: string, mode: PaymentMode, database: (
 }
 
 export type IntroItem = { alias: string | null; revealedAt: string; state: "chat" | "waiting" | "passed" | "undecided" };
-export type IntroStatus = { bought: number; used: number; left: number; items: IntroItem[]; openChats: number; waitingReplies: number };
+export type IntroStatus = { paidBought: number; bought: number; used: number; left: number; items: IntroItem[]; openChats: number; waitingReplies: number };
 
 /** Everything a member needs to see about their introductions: bought, used, left, and how each one went. */
 export async function introStatus(userId: string, mode: PaymentMode, database: () => Pool = getDb): Promise<IntroStatus> {
   const db = database();
   const [totals, items] = await Promise.all([
-    db.query<{ bought: number; used: number }>(
-      "SELECT coalesce((SELECT sum(credits) FROM payment_orders WHERE user_id = $1 AND mode = $2 AND status = 'paid'), 0)::int AS bought, (SELECT count(*) FROM paid_introductions WHERE viewer_id = $1 AND mode = $2)::int AS used",
+    db.query<{ bought: number; used: number; paid_bought: number }>(
+      "SELECT coalesce((SELECT sum(credits) FROM payment_orders WHERE user_id = $1 AND mode = $2 AND status = 'paid' AND provider <> 'admin'), 0)::int AS paid_bought, coalesce((SELECT sum(credits) FROM payment_orders WHERE user_id = $1 AND mode = $2 AND status = 'paid'), 0)::int AS bought, (SELECT count(*) FROM paid_introductions WHERE viewer_id = $1 AND mode = $2)::int AS used",
       [userId, mode]),
     db.query<{ alias: string | null; revealed_at: string; decision: string | null; room_active: number | null }>(
       `SELECT p.alias, i.revealed_at::text AS revealed_at, d.decision,
@@ -32,6 +32,6 @@ export async function introStatus(userId: string, mode: PaymentMode, database: (
     alias: row.alias, revealedAt: row.revealed_at,
     state: row.room_active !== null ? "chat" : row.decision === "like" ? "waiting" : row.decision === "pass" ? "passed" : "undecided",
   }));
-  const { bought, used } = totals.rows[0];
-  return { bought, used, left: Math.max(0, bought - used), items: list, openChats: list.filter((i) => i.state === "chat").length, waitingReplies: list.filter((i) => i.state === "waiting").length };
+  const { bought, used, paid_bought: paidBought } = totals.rows[0];
+  return { paidBought, bought, used, left: Math.max(0, bought - used), items: list, openChats: list.filter((i) => i.state === "chat").length, waitingReplies: list.filter((i) => i.state === "waiting").length };
 }

@@ -8,6 +8,7 @@ import { isEligiblePair, rankCandidates, type Candidate, type MatchingProfile } 
 import { emptyAnswers, hasAnswers, normalizeAnswers, parsePersonalityAnswers, QUESTIONNAIRE_VERSION, type PersonalityAnswers, type PersonalityVector } from "./personality.ts";
 import { isReservedDemoIdentity, sameMatchingPool } from "./demo.ts";
 import { matchWithoutAnswers, maxPendingHellos } from "./quiz-config.ts";
+import { PRIORITY_MIN_INTROS } from "./billing-config.ts";
 import { BillingError, type PaymentMode } from "./billing-config.ts";
 
 export const GENDERS = ["woman", "man", "nonbinary", "another identity"] as const;
@@ -237,9 +238,13 @@ export async function listCandidates(db: Pool, viewerId: string, billing?: { mod
          AND NOT EXISTS (SELECT 1 FROM decisions y WHERE y.actor_id = x.target_id AND y.target_id = x.actor_id) GROUP BY x.target_id`, [eligibleIds])).rows.map((r) => [r.target_id, Number(r.n)]));
     const activeIds = new Set((await client.query<{ user_id: string }>(
       "SELECT user_id FROM profiles WHERE user_id = ANY($1::text[]) AND last_seen_at > now() - interval '7 days'", [eligibleIds])).rows.map((r) => r.user_id));
+    // Priority members bought PRIORITY_MIN_INTROS or more paid intros in total (admin grants do not count).
+    const priorityIds = new Set((await client.query<{ user_id: string }>(
+      `SELECT user_id FROM payment_orders WHERE user_id = ANY($1::text[]) AND status = 'paid' AND provider <> 'admin'
+       GROUP BY user_id HAVING sum(credits) >= $2`, [eligibleIds, PRIORITY_MIN_INTROS])).rows.map((r) => r.user_id));
     const ranked = rankCandidates(viewer, eligible.map(({ row, profile }) => ({
       profile, candidateId: tokenByTarget.get(row.user_id)!, blindAlias: row.alias,
-      signals: { likedViewer: inboundTargets.has(row.user_id), activeRecently: activeIds.has(row.user_id), pendingHellos: pendingByTarget.get(row.user_id) ?? 0 },
+      signals: { priority: priorityIds.has(row.user_id), likedViewer: inboundTargets.has(row.user_id), activeRecently: activeIds.has(row.user_id), pendingHellos: pendingByTarget.get(row.user_id) ?? 0 },
     })), { allowWithoutAnswers: matchWithoutAnswers(), pendingCap: maxPendingHellos() });
     if (!billing) return ranked;
     const unlocked = await client.query<{ target_id: string }>(`SELECT i.target_id FROM paid_introductions i

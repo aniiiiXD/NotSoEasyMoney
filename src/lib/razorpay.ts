@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import Razorpay from "razorpay";
-import { billingSettings, BillingError } from "./billing-config.ts";
+import { billingSettings, BillingError, priceFor } from "./billing-config.ts";
 import { createPaymentStore, type GatewayOrder, type GatewayPayment, type PaymentStore, type StoredOrder } from "./payment-store.ts";
 import { isSameOrigin, readBytesWithLimit, readJsonWithLimit, RequestBodyTooLarge } from "./request.ts";
 import { preparePaymentCheckout } from "./payment-webhook.ts";
@@ -101,17 +101,21 @@ export function createPaymentHandlers(dependencies: {
   async function createFlowFinanceOrder(request: Request, userId: string, item: ReturnType<typeof settings>, pack: { credits: number; amount: number }): Promise<Response> {
     const cfg = flowFinanceConfig();
     if (!cfg) throw new BillingError("Checkout is not configured yet. Your profile is saved; please try again later.", 503);
-    if (await store.hasAccess(userId, item.mode)) return json({ already_paid: true });
 
-    // Reconcile an abandoned checkout before creating another one.
+    // Reconcile an abandoned checkout before creating another one. Members may buy
+    // more intros while holding unused ones, so "paid" means THIS order is paid.
     const pending = await store.pendingOrder(userId, FF_KEY_ID);
     if (pending) {
       const status = await withinDeadline(ffGetStatus(cfg, pending.receipt ?? ""));
       if (status) await store.applyPayment(ffStatusToGatewayPayment(status), item.mode);
-      if (await store.hasAccess(userId, item.mode)) return json({ already_paid: true });
       const still = await store.getOrder(pending.order_id, userId);
+      if (still?.status === "paid") return json({ already_paid: true });
       if (still && (still.status === "created" || still.status === "authorized")) {
-        return json({ pending: true, order_id: still.order_id, redirect_url: `${cfg.url}/api/external/pay/by-order/${pending.receipt}` });
+        if (still.credits === pack.credits && still.amount === pack.amount) {
+          return json({ pending: true, order_id: still.order_id, redirect_url: `${cfg.url}/api/external/pay/by-order/${pending.receipt}` });
+        }
+        // The member changed the quantity: close the unpaid checkout and start a fresh one.
+        await store.failPending(userId, FF_KEY_ID);
       }
     }
 
@@ -156,8 +160,8 @@ export function createPaymentHandlers(dependencies: {
         if (!item.enabled || item.provider !== "razorpay" && item.provider !== "flowfinance") throw new BillingError("Paid introductions are not enabled.", 403);
         if (item.provider === "flowfinance") {
           const requestedCredits = typeof body.credits === "number" && Number.isInteger(body.credits) && body.credits >= 1 ? body.credits : 1;
-          const pack = item.packs.find((candidate) => candidate.credits === requestedCredits);
-          if (!pack) throw new BillingError("Choose a valid pack.", 400);
+          const pack = priceFor(item.packs, requestedCredits);
+          if (!pack) throw new BillingError("Choose between 1 and 50 intros.", 400);
           if (body.amount !== undefined && (typeof body.amount !== "number" || body.amount !== pack.amount)) throw new BillingError("The price has changed. Refresh checkout and try again.", 400);
           return createFlowFinanceOrder(request, userId, item, pack);
         }
@@ -206,9 +210,10 @@ export function createPaymentHandlers(dependencies: {
         await readBody(request);
         const item = settings();
         if (!item.enabled) return json({ access: true, enabled: false });
-        if (await store.hasAccess(userId, item.mode)) return json({ access: true, enabled: true, status: "paid" });
+        if (item.provider !== "flowfinance" && await store.hasAccess(userId, item.mode)) return json({ access: true, enabled: true, status: "paid" });
         if (item.provider === "flowfinance") {
           const pending = await store.pendingOrder(userId, FF_KEY_ID);
+          if (!pending) return json({ access: await store.hasAccess(userId, item.mode), enabled: true });
           if (pending) {
             const cfg = flowFinanceConfig();
             if (cfg) {
@@ -217,7 +222,8 @@ export function createPaymentHandlers(dependencies: {
             }
           }
           const order = pending ? await store.getOrder(pending.order_id, userId) : null;
-          return json({ access: await store.hasAccess(userId, item.mode), enabled: true, status: order?.status });
+          // Holding unused intros must not make an unpaid top-up look paid.
+          return json({ access: order?.status === "paid" || (await store.pendingOrder(userId, FF_KEY_ID) === null && await store.hasAccess(userId, item.mode)), enabled: true, status: order?.status });
         }
         const credentials = config();
         const pending = await store.pendingOrder(userId, credentials.keyId);

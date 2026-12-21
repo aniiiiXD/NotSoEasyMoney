@@ -4,6 +4,8 @@ import Script from "next/script";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import styles from "../app.module.css";
+import IntroPicker from "./intro-picker";
+import { formatPaymentAmount, priceFor } from "@/lib/billing-config";
 
 type PaymentResponse = { razorpay_payment_id: string; razorpay_order_id: string; razorpay_signature: string };
 type RazorpayOptions = {
@@ -15,14 +17,12 @@ type RazorpayInstance = { open: () => void; on: (event: "payment.failed", handle
 declare global { interface Window { Razorpay?: new (options: RazorpayOptions) => RazorpayInstance } }
 type Pack = { credits: number; amount: number; price: string };
 
-export default function CheckoutButton({ configured, testMode, amount, price, packs }: {
-  configured: boolean; testMode: boolean; amount: number; price: string; packs?: Pack[];
+export default function CheckoutButton({ configured, testMode, amount, price, packs, paidBought = 0 }: {
+  configured: boolean; testMode: boolean; amount: number; price: string; packs?: Pack[]; paidBought?: number;
 }) {
   const router = useRouter();
-  const options: Pack[] = packs && packs.length > 1
-    ? [...packs].sort((a, b) => a.credits - b.credits)
-    : [{ credits: 1, amount, price }];
-  const [selected, setSelected] = useState(options[0]?.credits ?? 1);
+  const tiers = packs && packs.length > 0 ? packs : null;
+  const [selected, setSelected] = useState(tiers ? 4 : 1);
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -30,7 +30,8 @@ export default function CheckoutButton({ configured, testMode, amount, price, pa
   const locked = useRef(false);
   const pending = useRef<PaymentResponse | null>(null);
   const [awaitingCapture, setAwaitingCapture] = useState(false);
-  const current = options.find((pack) => pack.credits === selected) ?? options[0];
+  const priced = tiers ? priceFor(tiers, selected) : null;
+  const current = priced ? { ...priced, price: formatPaymentAmount(priced.amount) } : { credits: 1, amount, price };
 
   function release() { locked.current = false; setBusy(false); }
   function openIntroductions() { router.replace("/discover"); router.refresh(); }
@@ -98,30 +99,10 @@ export default function CheckoutButton({ configured, testMode, amount, price, pa
   return <>
     {configured && <Script src="https://checkout.razorpay.com/v1/checkout.js" strategy="afterInteractive" onReady={() => setReady(true)} onError={() => setError("Could not load checkout. Check your connection and refresh.")} />}
     {!configured && <p className={styles.notice} role="status">Payments are not available yet. Your profile is saved; please check back later.</p>}
-    {options.length > 1 && (
-      <div role="radiogroup" aria-label="Choose a pack" style={{ display: "flex", gap: 8, margin: "16px 0", flexWrap: "wrap", justifyContent: "center" }}>
-        {options.map((pack) => {
-          const active = pack.credits === current.credits;
-          const perIntro = pack.amount / pack.credits / 100;
-          return <button key={pack.credits} type="button" role="radio" aria-checked={active}
-            onClick={() => { if (!locked.current) setSelected(pack.credits); }}
-            disabled={busy || awaitingCapture}
-            style={{
-              cursor: "pointer", borderRadius: 10, padding: "10px 14px", minWidth: 92,
-              border: active ? "2px solid #2e8b57" : "1px solid #b9b7ad",
-              background: active ? "#e3f4ea" : "#fff", color: "#1d1d1b",
-              font: "inherit", textAlign: "center",
-            }}>
-            <div style={{ fontWeight: 600, fontSize: 14 }}>{pack.credits} {pack.credits > 1 ? "intros" : "intro"}</div>
-            <div style={{ fontSize: 13 }}>{pack.price}</div>
-            {pack.credits > 1 && <div style={{ fontSize: 11, color: "#6b6a63" }}>₹{perIntro.toFixed(0)}/intro</div>}
-          </button>;
-        })}
-      </div>
-    )}
+    {tiers && <IntroPicker packs={tiers} credits={selected} onChange={(n) => { if (!locked.current) setSelected(n); }} disabled={busy || awaitingCapture} paidBought={paidBought} />}
     <div className={styles.paymentActions}>
       <button className={styles.primary} type="button" onClick={() => void checkout()} disabled={!configured || !ready || busy || awaitingCapture}>
-        {busy ? "Please wait…" : !ready && configured ? "Loading checkout…" : `Pay ${current.price}${testMode ? " · test mode" : ""}`}
+        {busy ? "Please wait…" : !ready && configured ? "Loading checkout…" : `Pay ${current.price} for ${current.credits} ${current.credits === 1 ? "intro" : "intros"}${testMode ? " · test mode" : ""}`}
       </button>
       <button className={styles.secondary} type="button" disabled={!configured || busy} onClick={() => void checkStatus()}>Already paid? Check status</button>
     </div>

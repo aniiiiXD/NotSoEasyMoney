@@ -3,13 +3,15 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import styles from "../app.module.css";
+import IntroPicker from "./intro-picker";
+import { priceFor } from "@/lib/billing-config";
 
 type Pack = { credits: number; amount: number; price: string };
 type Started = { hold_minutes: number; order_id: string; credits: number; amount: number; vpa: string; payee: string; upi_link: string; qr: string };
 
-export default function UpiCheckout({ configured, testMode, packs }: { configured: boolean; testMode: boolean; packs: Pack[] }) {
+export default function UpiCheckout({ configured, testMode, packs, paidBought = 0 }: { configured: boolean; testMode: boolean; packs: Pack[]; paidBought?: number }) {
   const router = useRouter();
-  const [credits, setCredits] = useState(packs.length > 1 ? packs[1].credits : packs[0].credits);
+  const [credits, setCredits] = useState(4);
   const [started, setStarted] = useState<Started | null>(null);
   const [utr, setUtr] = useState("");
   const [waiting, setWaiting] = useState(false);
@@ -63,12 +65,8 @@ export default function UpiCheckout({ configured, testMode, packs }: { configure
 
   return <>
     {!started && !waiting && <div style={{ display: "grid", gap: 10 }}>
-      {packs.map(pack => <label key={pack.credits} style={{ display: "flex", alignItems: "center", gap: 12, padding: "14px 16px", border: `1px solid ${credits === pack.credits ? "#625b81" : "#dededb"}`, borderRadius: 8, background: "#fff", cursor: "pointer" }}>
-        <input type="radio" name="pack" checked={credits === pack.credits} onChange={() => setCredits(pack.credits)} />
-        <span style={{ flex: 1, fontWeight: 650 }}>{pack.credits === 1 ? "1 introduction" : `${pack.credits} introductions`}</span>
-        <span>{pack.price}{pack.credits > 1 && <small style={{ color: "#77736f" }}> · {rupees(Math.round(pack.amount / pack.credits))} each</small>}</span>
-      </label>)}
-      <button className={styles.primary} type="button" onClick={() => void start()} disabled={busy}>{busy ? "Please wait…" : `Pay with UPI${testMode ? " · test mode" : ""}`}</button>
+      <IntroPicker packs={packs} credits={credits} onChange={setCredits} disabled={busy} paidBought={paidBought} />
+      <button className={styles.primary} type="button" onClick={() => void start()} disabled={busy}>{busy ? "Please wait…" : `Pay ${rupees((priceFor(packs, credits) ?? packs[0]).amount)} with UPI${testMode ? " · test mode" : ""}`}</button>
     </div>}
 
     {started && !waiting && <div style={{ display: "grid", gap: 14, justifyItems: "center", textAlign: "center" }}>

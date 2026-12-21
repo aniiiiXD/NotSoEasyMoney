@@ -5,7 +5,7 @@ import { getOwnProfile, listCandidates } from "@/lib/local-matching";
 import { hasAnswers } from "@/lib/personality";
 import Discovery from "./discovery";
 import { discoveryAccess } from "@/lib/discovery-access";
-import { formatPaymentAmount } from "@/lib/billing-config";
+import { formatPaymentAmount, PRIORITY_MIN_INTROS } from "@/lib/billing-config";
 import { isAdmin } from "@/lib/admin";
 import { introStatus } from "@/lib/credits";
 import { matchWithoutAnswers } from "@/lib/quiz-config";
@@ -25,5 +25,5 @@ export default async function DiscoverPage() {
   const introsLeft = status?.left ?? 0;
   const candidates = await listCandidates(db, userId, billing.enabled ? { mode: billing.mode } : undefined) ?? [];
   async function logout() { "use server"; await signOut({ redirectTo: "/" }); }
-  return <Discovery alias={profile.alias} initial={candidates} logout={logout} isAdmin={isAdmin(userId)} introsLeft={introsLeft} answered={answered} status={status} billing={{ enabled: billing.enabled, credit: billing.allowed, price: formatPaymentAmount(billing.amount) }} />;
+  return <Discovery alias={profile.alias} initial={candidates} logout={logout} isAdmin={isAdmin(userId)} introsLeft={introsLeft} answered={answered} status={status} billing={{ enabled: billing.enabled, credit: billing.allowed, price: formatPaymentAmount(billing.amount), tiers: billing.packs.map((pack) => ({ credits: pack.credits, each: formatPaymentAmount(Math.round(pack.amount / pack.credits)) })), priorityMin: PRIORITY_MIN_INTROS }} />;
 }

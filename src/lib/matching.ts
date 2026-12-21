@@ -35,6 +35,8 @@ export interface CandidateSignals {
   readonly likedViewer?: boolean;
   /** Opened the app in the last week. */
   readonly activeRecently?: boolean;
+  /** Bought enough intros to be a Priority member (shown first). */
+  readonly priority?: boolean;
   /** Hellos they have received and not yet answered. */
   readonly pendingHellos?: number;
 }
@@ -175,7 +177,7 @@ export function rankCandidates(viewer: MatchingProfile, inputs: readonly Candida
     const signal = input.signals ?? {};
     // Similarity is 0..1; an unscored pair starts at -1 so it stays below every scored pair.
     // Nudges are small: they reorder close calls and never lift an unscored pair above a scored one.
-    const adjust = (signal.likedViewer ? 0.25 : 0) + (signal.activeRecently ? 0.05 : 0) -
+    const adjust = (signal.likedViewer ? 0.25 : 0) + (signal.activeRecently ? 0.05 : 0) + (signal.priority ? 0.1 : 0) -
       (cap > 0 ? 0.15 * Math.min(1, (signal.pendingHellos ?? 0) / cap) : 0);
     return [{ input, score: (similarity ?? -1) + adjust, unscored: similarity === null }];
   });

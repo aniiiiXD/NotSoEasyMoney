@@ -7,7 +7,7 @@ import type { Candidate } from "@/lib/matching";
 import styles from "./discover.module.css";
 import { useRouter } from "next/navigation";
 
-const gradients = ["linear-gradient(135deg,#7c6cf0,#b08cff)", "linear-gradient(135deg,#ff8f7a,#ffb199)", "linear-gradient(135deg,#3fb7a0,#7ad9c4)", "linear-gradient(135deg,#f0a43c,#ffd27a)", "linear-gradient(135deg,#5b8def,#8fb5ff)", "linear-gradient(135deg,#d96cb0,#f5a3d4)"];
+const gradients = ["#5f7f73", "#a8745f", "#6f7d9b", "#9a8a5a", "#7a6f8f", "#8a6a6a"];
 function Avatar({ name, big = false }: { name: string; big?: boolean }) {
   let h = 0; for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   return <span className={`${styles.avatar} ${big ? styles.avatarBig : ""}`} style={{ background: gradients[h % gradients.length] }} aria-hidden="true">{(name.trim()[0] ?? "?").toUpperCase()}</span>;
@@ -16,7 +16,7 @@ function Avatar({ name, big = false }: { name: string; big?: boolean }) {
 type ChoiceResult = { status: "matched" | "pending"; roomId?: string };
 type PendingChoice = { candidateId: string; decision: "like" | "pass" };
 
-export default function Discovery({ alias, initial, logout, billing, isAdmin = false, introsLeft = 0, answered = true, status = null }: { alias: string; initial: Candidate[]; logout: () => Promise<void>; isAdmin?: boolean; introsLeft?: number; answered?: boolean; status?: IntroStatus | null; billing: { enabled: boolean; credit: boolean; price: string } }) {
+export default function Discovery({ alias, initial, logout, billing, isAdmin = false, introsLeft = 0, answered = true, status = null }: { alias: string; initial: Candidate[]; logout: () => Promise<void>; isAdmin?: boolean; introsLeft?: number; answered?: boolean; status?: IntroStatus | null; billing: { enabled: boolean; credit: boolean; price: string; tiers: { credits: number; each: string }[]; priorityMin: number } }) {
   const router = useRouter();
   const [revealing, setRevealing] = useState(false);
   const [candidates, setCandidates] = useState(initial);
@@ -122,22 +122,44 @@ export default function Discovery({ alias, initial, logout, billing, isAdmin = f
           <p className={styles.lede}>When a good fit joins, they’ll show up here.</p>
         </> : canReveal ? <>
           <h1>Ready to meet someone?</h1>
-          <p className={styles.lede}>You have {left} {left === 1 ? "intro" : "intros"}. Each one shows you one new person. Refreshing never costs extra.</p>
+          <p className={styles.lede}>Each intro shows you one new person. Refreshing never costs extra.</p>
           {notice && <p className={styles.finding} role="status"><span className={styles.dots} aria-hidden="true"><i /><i /><i /></span>{notice}</p>}
-          <button className={styles.cta} disabled={revealing} onClick={() => void reveal()}>{revealing ? "Finding someone…" : "Show my next person"}</button>
+          <div className={styles.heroActions}>
+            <button className={styles.cta} disabled={revealing} onClick={() => void reveal()}>{revealing ? "Finding someone…" : "Use 1 intro: show my next person"}</button>
+          </div>
         </> : <>
           <h1>Meet someone new.</h1>
-          <p className={styles.lede}>One intro shows you one person. {billing.price} each. Unused intros stay saved, and a match is not guaranteed.</p>
-          <Link className={styles.cta} href="/checkout">Get an intro · {billing.price}</Link>
+          <p className={styles.lede}>You have no intros left. Buy some to meet new people. A match is not guaranteed.</p>
+          <div className={styles.heroActions}><Link className={styles.cta} href="/checkout">Buy intros</Link></div>
         </>}
         {candidates.length > 0 && notice && <p className={styles.finding} role="status">{notice}</p>}
-        {status && <div className={styles.stats}>
-          <div className={styles.stat}><strong>{status.bought}</strong><span>Total</span></div>
-          <div className={styles.stat}><strong>{status.used}</strong><span>Used</span></div>
-          <div className={`${styles.stat} ${status.left > 0 ? styles.statGood : ""}`}><strong>{status.left}</strong><span>Left</span></div>
-          <div className={styles.stat}><strong>{status.openChats}</strong><span>Chats</span></div>
-        </div>}
       </section>
+
+      {paid && status && <section className={styles.wallet} aria-label="Your intros and payments">
+        <div className={styles.walletTop}>
+          <div>
+            <p className={styles.walletLabel}>Intros left</p>
+            <p className={styles.walletBig}>{status.left}</p>
+          </div>
+          <Link className={styles.ghost} href="/checkout">Buy more intros</Link>
+        </div>
+        <dl className={styles.facts}>
+          <div><dt>Bought</dt><dd>{status.bought}</dd></div>
+          <div><dt>Used</dt><dd>{status.used}</dd></div>
+          <div><dt>Chats open</dt><dd>{status.openChats}</dd></div>
+          <div><dt>Waiting for a reply</dt><dd>{status.waitingReplies}</dd></div>
+        </dl>
+        <div className={styles.money}>
+          <div><strong>{billing.price} = 1 intro</strong><span>1 intro shows you 1 new person.</span></div>
+          {billing.tiers.length > 1 && <div><strong>Buy more, pay less each</strong><span>{billing.tiers.map((tier) => tier.credits === 1 ? `1 intro ${tier.each}` : `${tier.credits}+ intros ${tier.each} each`).join(" · ")}</span></div>}
+          <div><strong>Next payment</strong><span>Nothing is due. You pay only when you choose to buy. No subscription, nothing renews.</span></div>
+        </div>
+        <p className={`${styles.prio} ${status.paidBought >= billing.priorityMin ? styles.prioOn : ""}`}>
+          {status.paidBought >= billing.priorityMin
+            ? "Priority member: you are shown first to other people."
+            : `Buy ${billing.priorityMin - status.paidBought} more ${billing.priorityMin - status.paidBought === 1 ? "intro" : "intros"} to become a Priority member. Priority members are shown first to other people.`}
+        </p>
+      </section>}
 
       {!answered && <div className={styles.nudge}><span><strong>Get better matches.</strong> Answer a few quick questions and people who fit you show up first.</span><Link href="/join?edit=1">Answer now</Link></div>}
 

@@ -33,7 +33,6 @@ export function createPaymentStore(database: () => Pool = getDb) {
       return withTransaction(database(), async (client) => {
         // Serialize checkout starts across tabs/instances and against account deletion.
         if (!(await client.query("SELECT user_id FROM app_users WHERE user_id = $1 FOR UPDATE", [userId])).rowCount) throw new BillingError("Sign in again to continue.", 401);
-        if ((await client.query("SELECT 1 FROM payment_orders o WHERE user_id = $1 AND mode = $2 AND status = 'paid' AND o.credits > (SELECT count(*) FROM paid_introductions i WHERE i.order_id = o.order_id) LIMIT 1", [userId, item.mode])).rowCount) return null;
         const profile = await getOwnProfile(client, userId);
         if (!profile || (!matchWithoutAnswers() && !hasAnswers(profile.answers))) throw new BillingError("Finish your profile before payment.", 403);
         const pending = await client.query<StoredOrder>("SELECT * FROM payment_orders WHERE user_id = $1 AND key_id = $2 AND amount = $3 AND credits = $4 AND status IN ('created', 'authorized') AND created_at > now() - interval '1 hour' ORDER BY created_at DESC LIMIT 1", [userId, item.keyId, item.amount, item.credits ?? 1]);

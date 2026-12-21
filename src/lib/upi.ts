@@ -1,7 +1,7 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import type { Pool } from "pg";
 import QRCode from "qrcode";
-import { billingSettings, BillingError, type PaymentMode } from "./billing-config.ts";
+import { billingSettings, BillingError, priceFor, type PaymentMode } from "./billing-config.ts";
 import { getDb, withTransaction } from "./db.ts";
 import { createPaymentStore, type PaymentStore, type StoredOrder } from "./payment-store.ts";
 import { isSameOrigin, readBytesWithLimit, readJsonWithLimit, RequestBodyTooLarge } from "./request.ts";
@@ -213,9 +213,8 @@ export function createUpiHandlers(dependencies: {
         const input = await body(request);
         const item = active();
         const cfg = config();
-        const pack = item.packs.find(candidate => candidate.credits === input.credits);
-        if (!pack) throw new BillingError("Choose one of the available packs.", 400);
-        if (await repo.hasAccess(userId, item.mode)) return json({ already_paid: true });
+        const pack = priceFor(item.packs, Number(input.credits));
+        if (!pack) throw new BillingError("Choose between 1 and 50 intros.", 400);
         const waiting = await repo.awaitingOrder(userId);
         if (waiting) return json({ pending: true, order_id: waiting.order_id });
         const order = await repo.startOrder(userId, item.mode, pack);
@@ -269,8 +268,10 @@ export function createUpiHandlers(dependencies: {
         if (!isSameOrigin(request)) throw new BillingError("Invalid request origin.", 403);
         const item = settings();
         if (!item.enabled) return json({ access: true, enabled: false });
-        const access = await repo.hasAccess(userId, item.mode);
-        return json({ access, enabled: true, status: access ? "paid" : await repo.status(userId) });
+        // Holding unused intros must not make an unpaid top-up look paid: go by the latest UPI order.
+        const latest = await repo.status(userId);
+        const access = latest === "paid" || (latest === undefined && await repo.hasAccess(userId, item.mode));
+        return json({ access, enabled: true, status: access ? "paid" : latest });
       } catch (error) { return failure(error); }
     },
   };
