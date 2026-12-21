@@ -6,11 +6,10 @@ import { similarityScore, isEligiblePair, type MatchingProfile } from "./matchin
 import type { PersonalityVector } from "./personality.ts";
 import { recordRoomEventInTransaction } from "./analytics.ts";
 
-/** Exact user ids allowed into /admin. ADMIN_USER_IDS, or any older per-dashboard list. */
+/** Exact user ids allowed into the admin console (members, matching). Only ADMIN_USER_IDS counts. */
 export function isAdmin(userId: unknown, env: Record<string, string | undefined> = process.env): boolean {
   if (typeof userId !== "string" || !userId || userId.length > 512) return false;
-  const lists = [env.ADMIN_USER_IDS, env.UPI_ADMIN_USER_IDS, env.REFERRAL_ADMIN_USER_IDS, env.OBSERVABILITY_ADMIN_USER_IDS];
-  return lists.some((list) => (list ?? "").split(",").map((id) => id.trim()).filter(Boolean).includes(userId));
+  return (env.ADMIN_USER_IDS ?? "").split(",").map((id) => id.trim()).filter(Boolean).includes(userId);
 }
 
 const byC = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0); // matches COLLATE "C" for ids
