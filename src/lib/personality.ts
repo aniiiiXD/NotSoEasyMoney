@@ -51,45 +51,45 @@ export interface PersonalityQuestion {
 
 // The IPIP's standard response scale for describing yourself.
 const ACCURACY = [
-  "Very inaccurate",
-  "Moderately inaccurate",
-  "Neither accurate nor inaccurate",
-  "Moderately accurate",
-  "Very accurate",
+  "Not true",
+  "A little true",
+  "In the middle",
+  "Mostly true",
+  "Very true",
 ] as const;
 
 const AGREEMENT = [
-  "Strongly disagree",
-  "Disagree",
-  "Neither agree nor disagree",
-  "Agree",
-  "Strongly agree",
+  "Not at all",
+  "Not really",
+  "Maybe",
+  "Yes",
+  "Yes, very much",
 ] as const;
 
 const MINI_IPIP = "Mini-IPIP personality scale";
 const OKCUPID = "OkCupid long-term couples research";
 
 export const QUESTIONS = [
-  { id: "life_of_party", prompt: "I am the life of the party.", anchors: ACCURACY, source: MINI_IPIP },
-  { id: "talk_at_parties", prompt: "I talk to a lot of different people at parties.", anchors: ACCURACY, source: MINI_IPIP },
+  { id: "life_of_party", prompt: "I am the one who gets everyone laughing and talking.", anchors: ACCURACY, source: MINI_IPIP },
+  { id: "talk_at_parties", prompt: "At parties, I talk to many different people.", anchors: ACCURACY, source: MINI_IPIP },
   { id: "dont_talk_much", prompt: "I don't talk a lot.", anchors: ACCURACY, source: MINI_IPIP },
-  { id: "keep_in_background", prompt: "I keep in the background.", anchors: ACCURACY, source: MINI_IPIP },
-  { id: "sympathize_feelings", prompt: "I sympathize with others' feelings.", anchors: ACCURACY, source: MINI_IPIP },
-  { id: "feel_emotions", prompt: "I feel others' emotions.", anchors: ACCURACY, source: MINI_IPIP },
+  { id: "keep_in_background", prompt: "I like it when others get the attention.", anchors: ACCURACY, source: MINI_IPIP },
+  { id: "sympathize_feelings", prompt: "I care about how other people feel.", anchors: ACCURACY, source: MINI_IPIP },
+  { id: "feel_emotions", prompt: "I can feel what other people are feeling.", anchors: ACCURACY, source: MINI_IPIP },
   { id: "not_interested_in_others", prompt: "I am not really interested in others.", anchors: ACCURACY, source: MINI_IPIP },
-  { id: "chores_right_away", prompt: "I get chores done right away.", anchors: ACCURACY, source: MINI_IPIP },
-  { id: "like_order", prompt: "I like order.", anchors: ACCURACY, source: MINI_IPIP },
-  { id: "forget_to_put_back", prompt: "I often forget to put things back in their proper place.", anchors: ACCURACY, source: MINI_IPIP },
-  { id: "make_a_mess", prompt: "I make a mess of things.", anchors: ACCURACY, source: MINI_IPIP },
-  { id: "mood_swings", prompt: "I have frequent mood swings.", anchors: ACCURACY, source: MINI_IPIP },
+  { id: "chores_right_away", prompt: "I do my daily tasks immediately.", anchors: ACCURACY, source: MINI_IPIP },
+  { id: "like_order", prompt: "I like my things neat and in place.", anchors: ACCURACY, source: MINI_IPIP },
+  { id: "forget_to_put_back", prompt: "I often forget to put things back in their place.", anchors: ACCURACY, source: MINI_IPIP },
+  { id: "make_a_mess", prompt: "I often leave things untidy.", anchors: ACCURACY, source: MINI_IPIP },
+  { id: "mood_swings", prompt: "My mood changes a lot.", anchors: ACCURACY, source: MINI_IPIP },
   { id: "upset_easily", prompt: "I get upset easily.", anchors: ACCURACY, source: MINI_IPIP },
-  { id: "relaxed", prompt: "I am relaxed most of the time.", anchors: ACCURACY, source: MINI_IPIP },
-  { id: "seldom_blue", prompt: "I seldom feel blue.", anchors: ACCURACY, source: MINI_IPIP },
-  { id: "vivid_imagination", prompt: "I have a vivid imagination.", anchors: ACCURACY, source: MINI_IPIP },
-  { id: "not_interested_abstract", prompt: "I am not interested in abstract ideas.", anchors: ACCURACY, source: MINI_IPIP },
+  { id: "relaxed", prompt: "I stay calm most of the time.", anchors: ACCURACY, source: MINI_IPIP },
+  { id: "seldom_blue", prompt: "I rarely feel sad.", anchors: ACCURACY, source: MINI_IPIP },
+  { id: "vivid_imagination", prompt: "I often imagine stories and ideas in my head.", anchors: ACCURACY, source: MINI_IPIP },
+  { id: "not_interested_abstract", prompt: "I don't enjoy deep, theoretical ideas.", anchors: ACCURACY, source: MINI_IPIP },
   { id: "horror_movies", prompt: "I like horror movies.", anchors: AGREEMENT, source: OKCUPID },
-  { id: "travel_alone", prompt: "I would enjoy traveling alone in another country.", anchors: AGREEMENT, source: OKCUPID },
-  { id: "sailboat", prompt: "Chucking it all to go live on a sailboat sounds fun.", anchors: AGREEMENT, source: OKCUPID },
+  { id: "travel_alone", prompt: "I would enjoy travelling alone in another country.", anchors: AGREEMENT, source: OKCUPID },
+  { id: "sailboat", prompt: "Leaving everything behind to travel the world sounds fun.", anchors: AGREEMENT, source: OKCUPID },
 ] as const satisfies readonly PersonalityQuestion[];
 
 export const QUESTIONNAIRE = {

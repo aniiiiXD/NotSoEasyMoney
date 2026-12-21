@@ -7,6 +7,7 @@ import ProfileForm from "./profile-form";
 import { discoveryAccess } from "@/lib/discovery-access";
 import { formatPaymentAmount } from "@/lib/billing-config";
 import { hydeEnabled } from "@/lib/hyde";
+import { quizQuestionIds } from "@/lib/quiz-config";
 
 export default async function JoinPage({ searchParams }: { searchParams: Promise<{ edit?: string }> }) {
   const userId = (await auth())?.user?.id;
@@ -16,5 +17,5 @@ export default async function JoinPage({ searchParams }: { searchParams: Promise
   if (profile && hasAnswers(profile.answers) && edit !== "1") redirect("/discover");
   async function logout() { "use server"; await signOut({ redirectTo: "/" }); }
   const access = await discoveryAccess(userId);
-  return <ProfileForm initial={profile} logout={logout} paymentRequired={!access.allowed} price={formatPaymentAmount(access.amount)} testMode={access.mode === "test"} aiEnabled={hydeEnabled()} />;
+  return <ProfileForm initial={profile} logout={logout} paymentRequired={!access.allowed} price={formatPaymentAmount(access.amount)} testMode={access.mode === "test"} aiEnabled={hydeEnabled()} questionIds={[...quizQuestionIds()]} />;
 }

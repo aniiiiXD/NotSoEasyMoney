@@ -9,7 +9,7 @@ import { useRouter } from "next/navigation";
 type ChoiceResult = { status: "matched" | "pending"; roomId?: string };
 type PendingChoice = { candidateId: string; decision: "like" | "pass" };
 
-export default function Discovery({ alias, initial, logout, billing, isAdmin = false }: { alias: string; initial: Candidate[]; logout: () => Promise<void>; isAdmin?: boolean; billing: { enabled: boolean; credit: boolean; price: string } }) {
+export default function Discovery({ alias, initial, logout, billing, isAdmin = false, introsLeft = 0 }: { alias: string; initial: Candidate[]; logout: () => Promise<void>; isAdmin?: boolean; introsLeft?: number; billing: { enabled: boolean; credit: boolean; price: string } }) {
   const router = useRouter();
   const [revealing, setRevealing] = useState(false);
   const [candidates, setCandidates] = useState(initial);
@@ -68,14 +68,20 @@ export default function Discovery({ alias, initial, logout, billing, isAdmin = f
   return <div className={styles.page}>
     <header className={styles.header}>
       <div className={styles.headerTop}><Link href="/" className={styles.wordmark}><span className="brand-mark" aria-hidden="true" />Mystery Match</Link><form action={logout}><button className={styles.signOut} type="submit">Sign out</button></form></div>
-      <nav className={styles.appNav} aria-label="Main navigation"><Link href="/discover" aria-current="page">Discover</Link><Link href="/chat">Conversations</Link><Link href="/join?edit=1">Preferences</Link><Link href="/account">Account & support</Link>{isAdmin && <Link href="/admin">Admin</Link>}</nav>
+      <nav className={styles.appNav} aria-label="Main navigation"><Link href="/discover" aria-current="page">Discover</Link><Link href="/chat">Conversations</Link><Link href="/join?edit=1">Preferences</Link><Link href="/account">Account & support</Link>{isAdmin && <Link href="/admin">Admin</Link>}{billing.enabled && <span aria-live="polite" style={{ marginLeft: "auto", padding: "4px 12px", borderRadius: 999, background: introsLeft > 0 ? "#eaf4ed" : "#f0efec", color: introsLeft > 0 ? "#37664c" : "#5f5d59", fontSize: 13, fontWeight: 650 }}>{introsLeft === 0 ? "No intros left" : introsLeft === 1 ? "1 intro left" : `${introsLeft} intros left`}</span>}</nav>
     </header>
     <main className={styles.discovery}>
       <div className={styles.discoveryHeader}><p className={styles.kicker}>Your introductions</p><h1>Good to see you, {alias}.</h1><p>Get to know someone, one conversation at a time.</p></div>
       {notice && <p className={styles.notice} role="status">{notice}</p>}
+      {billing.enabled && <ol style={{ display: "grid", gap: 6, margin: "0 0 18px", paddingLeft: 20, color: "#5f5d59", fontSize: 14, lineHeight: 1.5 }}>
+        <li>Use 1 intro to meet one person.</li>
+        <li>You see only their nickname. Say hello.</li>
+        <li>Both say hello? A private chat opens.</li>
+      </ol>}
       {billing.enabled && candidates.length === 0 && <div className={styles.notice}>
-        <p>Each payment unlocks one new person. No subscription and no guaranteed mutual match. Refreshing never charges you again.</p>
-        {billing.credit ? <button className={styles.primary} disabled={revealing} onClick={() => void reveal()}>{revealing ? "Finding an introduction…" : "Reveal my paid introduction"}</button> : <Link className={styles.primary} href="/checkout">See a new person · {billing.price}</Link>}
+        <p><strong>{introsLeft > 0 ? (introsLeft === 1 ? "You have 1 intro ready to use." : `You have ${introsLeft} intros ready to use.`) : `You have no intros left. Get one for ${billing.price}.`}</strong></p>
+        <p>One person per payment. A match is not guaranteed. Unused intros stay saved. Refreshing never charges you again.</p>
+        {billing.credit ? <button className={styles.primary} disabled={revealing} onClick={() => void reveal()}>{revealing ? "Finding someone…" : "Show my next person"}</button> : <Link className={styles.primary} href="/checkout">Get an intro · {billing.price}</Link>}
       </div>}
       {candidates.length > 0 ? <div className={styles.candidateGrid}>{candidates.map((candidate) => {
         const result = results[candidate.candidateId];
@@ -96,7 +102,7 @@ export default function Discovery({ alias, initial, logout, billing, isAdmin = f
             <button type="button" disabled={!!busy} onClick={() => choose(candidate.candidateId, "like")}>{busy?.candidateId === candidate.candidateId && busy.decision === "like" ? "Sending…" : "Say hello"}</button>
           </div>
         </article>;
-      })}</div> : <div className={styles.empty}><div className={styles.emptyMark} aria-hidden="true"><span /><span /></div><h2>No introductions just yet.</h2><p>When someone with overlapping preferences joins, you’ll find them here.</p><Link className={styles.secondary} href="/join?edit=1">Review your preferences</Link></div>}
+      })}</div> : <div className={styles.empty}><div className={styles.emptyMark} aria-hidden="true"><span /><span /></div><h2>No new person right now.</h2><p>{billing.enabled ? "Your paid intro is safe and stays saved. We’ll have someone for you when a good fit joins." : "When a good fit joins, you’ll find them here."}</p><Link className={styles.secondary} href="/join?edit=1">Review your preferences</Link></div>}
     </main>
   </div>;
 }

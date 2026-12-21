@@ -36,8 +36,8 @@ export default function AiInterview({ onDone, onCancel }: { onDone: (answers: Pe
   return <section className={styles.formSection} aria-labelledby="ai-title">
     <div className={styles.intro}>
       <p className={styles.kicker}>Talk instead of a quiz</p>
-      <h1 id="ai-title">Chat with our matchmaker.</h1>
-      <p>A short chat so it can understand you, then it matches you. What you type here is sent to our AI provider (Hyde) to work out your answers. Don’t share your name, phone or socials. <Link href="/privacy" target="_blank">Privacy</Link></p>
+      <h1 id="ai-title">Chat with our matchmaker</h1>
+      <p>What you type is sent to our AI provider, Hyde. Please do not share your name, phone number or social handles. <Link href="/privacy" target="_blank">Privacy</Link></p>
     </div>
     <div role="log" aria-live="polite" style={{ display: "grid", gap: 10, maxHeight: 360, overflowY: "auto", padding: 4 }}>
       {turns.map((turn, index) => <p key={index} style={{ margin: 0, padding: "10px 14px", borderRadius: 14, maxWidth: "85%", lineHeight: 1.5, whiteSpace: "pre-wrap", justifySelf: turn.role === "user" ? "end" : "start", background: turn.role === "user" ? "#292927" : "#f0efec", color: turn.role === "user" ? "#fff" : "#242423" }}>{turn.content}</p>)}

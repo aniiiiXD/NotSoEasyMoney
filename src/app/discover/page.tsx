@@ -7,6 +7,7 @@ import Discovery from "./discovery";
 import { discoveryAccess } from "@/lib/discovery-access";
 import { formatPaymentAmount } from "@/lib/billing-config";
 import { isAdmin } from "@/lib/admin";
+import { creditsLeft } from "@/lib/credits";
 
 export default async function DiscoverPage() {
   const userId = (await auth())?.user?.id;
@@ -16,7 +17,8 @@ export default async function DiscoverPage() {
   if (!profile) redirect("/join");
   if (!hasAnswers(profile.answers)) redirect("/join?edit=1");
   const billing = await discoveryAccess(userId);
+  const introsLeft = billing.enabled ? await creditsLeft(userId, billing.mode) : 0;
   const candidates = await listCandidates(db, userId, billing.enabled ? { mode: billing.mode } : undefined) ?? [];
   async function logout() { "use server"; await signOut({ redirectTo: "/" }); }
-  return <Discovery alias={profile.alias} initial={candidates} logout={logout} isAdmin={isAdmin(userId)} billing={{ enabled: billing.enabled, credit: billing.allowed, price: formatPaymentAmount(billing.amount) }} />;
+  return <Discovery alias={profile.alias} initial={candidates} logout={logout} isAdmin={isAdmin(userId)} introsLeft={introsLeft} billing={{ enabled: billing.enabled, credit: billing.allowed, price: formatPaymentAmount(billing.amount) }} />;
 }
