@@ -39,7 +39,7 @@ export default function PrivacyPage() {
       <p>We do not sell personal data and do not use it for third-party advertising.</p>
 
       <h2>4. What other members see</h2>
-      <p>Other members see your nickname only. They do not see your name, email, photo, Google details or questionnaire answers. A chat partner sees your messages. Your Instagram handle is shown to someone only after both of you choose to share one. Anything you write in a chat is visible to the person you are chatting with, who could copy or share it.</p>
+      <p>Other members see your nickname only. They do not see your name, email, photo, Google details or questionnaire answers. Our own team can see profiles and questionnaire answers (not your chat messages) so we can run the service and introduce people by hand. A chat partner sees your messages. Your Instagram handle is shown to someone only after both of you choose to share one. Anything you write in a chat is visible to the person you are chatting with, who could copy or share it.</p>
 
       <h2>5. Who we share data with</h2>
       <p>We use service providers who process data for us: Google (sign-in), Neon (database hosting), Vercel (application hosting), Hyde Inference (AI, only if you use the AI chat or we ask it to suggest introductions) and our payment providers, Razorpay and PayU. We may also disclose information when the law requires it or to protect people’s safety and our rights. Some of these providers store data outside India.</p>

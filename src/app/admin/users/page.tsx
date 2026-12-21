@@ -24,7 +24,7 @@ async function resetPasses(form: FormData) { "use server"; await requireAdmin();
 export default async function UsersPage({ searchParams }: { searchParams: Promise<{ q?: string; msg?: string }> }) {
   await requireAdmin();
   const { q = "", msg } = await searchParams;
-  const users = await createAdminRepo().listUsers(q);
+  const users = await createAdminRepo().listUsers(q, 500);
   const hidden = (id: string) => <><input type="hidden" name="user_id" value={id} /><input type="hidden" name="q" value={q} /></>;
   return <AdminShell current="/admin/users">
     <h1>Members</h1>
@@ -35,11 +35,11 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
       <button className={`${styles.btn} ${styles.btnDark}`} type="submit">Search</button>
       {q && <Link className={styles.btn} href="/admin/users">Clear</Link>}
     </form>
-    <p className={styles.hint}>{users.length} shown (newest first, max 100).</p>
+    <p className={styles.hint}>{users.length} shown (newest first, max 500).</p>
     <div className={styles.scroll}><table className={styles.table}>
       <thead><tr><th>Member</th><th>Profile</th><th>Status</th><th>Intros left</th><th>Likes</th><th>Chats</th><th>Reports</th><th>Joined</th><th>Actions</th></tr></thead>
       <tbody>{users.map((u) => <tr key={u.user_id}>
-        <td><strong>{u.alias ?? "—"}</strong><div className={styles.mono}>{u.user_id}</div></td>
+        <td>{u.alias ? <Link href={`/admin/users/${encodeURIComponent(u.user_id)}`}><strong>{u.alias}</strong></Link> : <strong>—</strong>}<div className={styles.mono}>{u.user_id}</div></td>
         <td>{u.age ? `${u.age}, ${u.gender}` : "No profile"}</td>
         <td>{u.active === null ? <span className={`${styles.tag} ${styles.tagMuted}`}>no profile</span> : u.active === 1 ? <span className={styles.tag}>active</span> : <span className={`${styles.tag} ${styles.tagOff}`}>suspended</span>}</td>
         <td>{u.intros_left}</td><td>{u.likes_given}</td><td>{u.rooms}</td><td>{u.reports_against || "—"}</td><td>{when(u.joined)}</td>
@@ -50,7 +50,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
             <form action={grant}>{hidden(u.user_id)}<input type="hidden" name="credits" value="1" /><button className={styles.btn} type="submit">+1 intro</button></form>
             <form action={grant}>{hidden(u.user_id)}<input type="hidden" name="credits" value="5" /><button className={styles.btn} type="submit">+5</button></form>
             <form action={resetPasses}>{hidden(u.user_id)}<button className={styles.btn} type="submit">Reset passes</button></form>
-            <Link className={styles.btn} href={`/admin/matching?user=${encodeURIComponent(u.user_id)}`}>Matches</Link>
+            <Link className={`${styles.btn} ${styles.btnDark}`} href={`/admin/users/${encodeURIComponent(u.user_id)}`}>Open &amp; match</Link>
           </>}
         </div></td>
       </tr>)}</tbody>
