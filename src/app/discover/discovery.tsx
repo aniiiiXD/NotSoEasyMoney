@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import type { IntroStatus } from "@/lib/credits";
 import type { Candidate } from "@/lib/matching";
 import styles from "../app.module.css";
 import { useRouter } from "next/navigation";
@@ -9,7 +10,7 @@ import { useRouter } from "next/navigation";
 type ChoiceResult = { status: "matched" | "pending"; roomId?: string };
 type PendingChoice = { candidateId: string; decision: "like" | "pass" };
 
-export default function Discovery({ alias, initial, logout, billing, isAdmin = false, introsLeft = 0, answered = true }: { alias: string; initial: Candidate[]; logout: () => Promise<void>; isAdmin?: boolean; introsLeft?: number; answered?: boolean; billing: { enabled: boolean; credit: boolean; price: string } }) {
+export default function Discovery({ alias, initial, logout, billing, isAdmin = false, introsLeft = 0, answered = true, status = null }: { alias: string; initial: Candidate[]; logout: () => Promise<void>; isAdmin?: boolean; introsLeft?: number; answered?: boolean; status?: IntroStatus | null; billing: { enabled: boolean; credit: boolean; price: string } }) {
   const router = useRouter();
   const [revealing, setRevealing] = useState(false);
   const [candidates, setCandidates] = useState(initial);
@@ -73,6 +74,20 @@ export default function Discovery({ alias, initial, logout, billing, isAdmin = f
     <main className={styles.discovery}>
       <div className={styles.discoveryHeader}><p className={styles.kicker}>Your introductions</p><h1>Good to see you, {alias}.</h1><p>Get to know someone, one conversation at a time.</p></div>
       {!answered && <p className={styles.notice} role="status"><strong>Get better matches.</strong> Answer a few questions and people who fit you will show up first. <Link href="/join?edit=1">Answer now</Link></p>}
+      {status && <section aria-label="My introductions" style={{ margin: "0 0 22px", padding: "18px 20px", border: "1px solid #e3e1dc", borderRadius: 10, background: "#fff" }}>
+        <h2 style={{ margin: "0 0 12px", fontSize: 18 }}>My introductions</h2>
+        <div style={{ display: "flex", gap: 28, flexWrap: "wrap", marginBottom: 12 }}>
+          <div><strong style={{ fontSize: 26 }}>{status.bought}</strong><div style={{ color: "#77736f", fontSize: 13 }}>Total intros</div></div>
+          <div><strong style={{ fontSize: 26 }}>{status.used}</strong><div style={{ color: "#77736f", fontSize: 13 }}>Used</div></div>
+          <div><strong style={{ fontSize: 26, color: status.left > 0 ? "#37664c" : "inherit" }}>{status.left}</strong><div style={{ color: "#77736f", fontSize: 13 }}>Left</div></div>
+          <div><strong style={{ fontSize: 26 }}>{status.openChats}</strong><div style={{ color: "#77736f", fontSize: 13 }}>Chats open</div></div>
+        </div>
+        <p style={{ margin: "0 0 10px", fontWeight: 650 }}>{candidates.length > 0 ? "Someone is waiting for your answer below." : status.left > 0 ? "We’re searching for someone who fits you. Your intro is saved until we find them." : status.used === 0 ? "Get your first intro to meet someone." : status.waitingReplies > 0 ? `Waiting for ${status.waitingReplies} ${status.waitingReplies === 1 ? "person" : "people"} to reply to your hello.` : "Get another intro to meet someone new."}</p>
+        {status.items.length > 0 && <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 6, fontSize: 14 }}>{status.items.map((item, index) => <li key={index} style={{ display: "flex", justifyContent: "space-between", gap: 12, borderTop: "1px solid #eeece7", paddingTop: 6 }}>
+          <span><strong>{item.alias ?? "Member left"}</strong> · {new Date(item.revealedAt).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}</span>
+          <span style={{ color: item.state === "chat" ? "#37664c" : "#5f5d59" }}>{item.state === "chat" ? "Chat open" : item.state === "waiting" ? "You said hello. Waiting for a reply" : item.state === "passed" ? "You passed" : "Not decided yet"}</span>
+        </li>)}</ul>}
+      </section>}
       {notice && <p className={styles.notice} role="status">{notice}</p>}
       {billing.enabled && <ol style={{ display: "grid", gap: 6, margin: "0 0 18px", paddingLeft: 20, color: "#5f5d59", fontSize: 14, lineHeight: 1.5 }}>
         <li>Use 1 intro to meet one person.</li>

@@ -7,7 +7,7 @@ import Discovery from "./discovery";
 import { discoveryAccess } from "@/lib/discovery-access";
 import { formatPaymentAmount } from "@/lib/billing-config";
 import { isAdmin } from "@/lib/admin";
-import { creditsLeft } from "@/lib/credits";
+import { introStatus } from "@/lib/credits";
 import { matchWithoutAnswers } from "@/lib/quiz-config";
 
 export default async function DiscoverPage() {
@@ -19,8 +19,9 @@ export default async function DiscoverPage() {
   const answered = hasAnswers(profile.answers);
   if (!answered && !matchWithoutAnswers()) redirect("/join?edit=1");
   const billing = await discoveryAccess(userId);
-  const introsLeft = billing.enabled ? await creditsLeft(userId, billing.mode) : 0;
+  const status = billing.enabled ? await introStatus(userId, billing.mode) : null;
+  const introsLeft = status?.left ?? 0;
   const candidates = await listCandidates(db, userId, billing.enabled ? { mode: billing.mode } : undefined) ?? [];
   async function logout() { "use server"; await signOut({ redirectTo: "/" }); }
-  return <Discovery alias={profile.alias} initial={candidates} logout={logout} isAdmin={isAdmin(userId)} introsLeft={introsLeft} answered={answered} billing={{ enabled: billing.enabled, credit: billing.allowed, price: formatPaymentAmount(billing.amount) }} />;
+  return <Discovery alias={profile.alias} initial={candidates} logout={logout} isAdmin={isAdmin(userId)} introsLeft={introsLeft} answered={answered} status={status} billing={{ enabled: billing.enabled, credit: billing.allowed, price: formatPaymentAmount(billing.amount) }} />;
 }
