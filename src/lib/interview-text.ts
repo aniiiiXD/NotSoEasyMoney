@@ -1,0 +1,1 @@
+export const OPENING = "Hi! I'm the Mystery Match matchmaker. Instead of a quiz, let's just talk for a couple of minutes so I can understand you. To start: what does a perfect free Saturday look like for you?";

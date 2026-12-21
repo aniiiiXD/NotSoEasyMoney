@@ -2,6 +2,9 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createAdminRepo, type AdminResult } from "@/lib/admin";
+import { adviseMatch } from "@/lib/admin-ai";
+import { createHydeChat, hydeEnabled, HydeError } from "@/lib/hyde";
+import { getDb } from "@/lib/db";
 import { AdminShell, requireAdmin, when } from "../admin-shell";
 import styles from "../admin.module.css";
 
@@ -17,6 +20,13 @@ function done(result: AdminResult, user: string): never {
 const field = (form: FormData, name: string) => { const v = form.get(name); return typeof v === "string" ? v : ""; };
 
 async function match(form: FormData) { "use server"; await requireAdmin(); done(await createAdminRepo().forceMatch(field(form, "a"), field(form, "b")), field(form, "user")); }
+async function askAi(form: FormData) {
+  "use server"; await requireAdmin();
+  const user = field(form, "user");
+  if (!hydeEnabled()) done({ ok: false, message: "AI is not configured (HYDE_INFERENCE_API_KEY)." }, user);
+  try { done(await adviseMatch(getDb(), user, createHydeChat()), user); }
+  catch (error) { if (error instanceof HydeError) done({ ok: false, message: error.message }, user); throw error; }
+}
 async function closeRoom(form: FormData) { "use server"; await requireAdmin(); done(await createAdminRepo().setRoomActive(field(form, "room_id"), false), field(form, "user")); }
 async function openRoom(form: FormData) { "use server"; await requireAdmin(); done(await createAdminRepo().setRoomActive(field(form, "room_id"), true), field(form, "user")); }
 
@@ -47,6 +57,7 @@ export default async function MatchingPage({ searchParams }: { searchParams: Pro
       <button className={styles.btn} type="submit">Show</button>
     </form>
     {found && (found.me === null ? <p className={styles.hint}>No profile for that id.</p> : <>
+      <form action={askAi} className={styles.row} style={{ margin: "8px 0" }}><input type="hidden" name="user" value={user} /><button className={`${styles.btn} ${styles.btnDark}`} type="submit">Ask AI who fits best</button><span className={styles.hint}>Sends only age, gender and quiz answers (no names or ids) to Hyde.</span></form>
       <p className={styles.hint}>Top matches for <strong>{found.me.alias}</strong> by the app’s own eligibility rules and similarity score.</p>
       {found.list.length === 0 ? <p className={styles.hint}>Nobody eligible yet.</p> : <div className={styles.scroll}><table className={styles.table}>
         <thead><tr><th>Member</th><th>Score</th><th>{found.me.alias} chose</th><th /></tr></thead>

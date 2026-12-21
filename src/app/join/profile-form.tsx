@@ -5,12 +5,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { emptyAnswers, hasAnswers, QUESTIONS, type AnswerValue, type PersonalityAnswers, type PersonalityQuestionId } from "@/lib/personality";
 import type { ProfileInput } from "@/lib/local-matching";
+import AiInterview from "./ai-interview";
 import styles from "../app.module.css";
 
 const genderOptions = ["woman", "man", "nonbinary", "another identity"] as const;
 const lastStep = QUESTIONS.length + 1;
 
-export default function ProfileForm({ initial, logout, paymentRequired, price, testMode }: { initial: ProfileInput | null; logout: () => Promise<void>; paymentRequired: boolean; price: string; testMode: boolean }) {
+export default function ProfileForm({ initial, logout, paymentRequired, price, testMode, aiEnabled = false }: { initial: ProfileInput | null; logout: () => Promise<void>; paymentRequired: boolean; price: string; testMode: boolean; aiEnabled?: boolean }) {
   const router = useRouter();
   const [alias, setAlias] = useState(initial?.alias ?? "");
   const [age, setAge] = useState(initial ? String(initial.age) : "");
@@ -23,6 +24,7 @@ export default function ProfileForm({ initial, logout, paymentRequired, price, t
   const [step, setStep] = useState(0);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [chatOpen, setChatOpen] = useState(false);
   const [skipped, setSkipped] = useState<Set<PersonalityQuestionId>>(() => new Set());
   const answered = Object.values(answers).filter((answer) => answer !== null).length;
   const question = step > 0 && step <= QUESTIONS.length ? QUESTIONS[step - 1] : null;
@@ -95,7 +97,10 @@ export default function ProfileForm({ initial, logout, paymentRequired, price, t
             <div className={styles.ageRow}><label className={styles.field}>Preferred age from<input type="number" required min={18} max={120} value={minAge} onChange={(event) => setMinAge(event.target.value)} inputMode="numeric" /></label><label className={styles.field}>To<input type="number" required min={18} max={120} value={maxAge} onChange={(event) => setMaxAge(event.target.value)} inputMode="numeric" /></label></div>
           </section>}
 
-          {question && <section className={styles.formSection} aria-labelledby="question-title">
+          {chatOpen && <AiInterview onCancel={() => setChatOpen(false)} onDone={(inferred) => { setAnswers(inferred); setSkipped(new Set()); setChatOpen(false); goToStep(lastStep); }} />}
+
+          {question && !chatOpen && <section className={styles.formSection} aria-labelledby="question-title">
+            {aiEnabled && step === 1 && <div className={styles.notice}><strong>Prefer to just talk?</strong> <button type="button" className={styles.backButton} onClick={() => setChatOpen(true)}>Chat with our AI matchmaker instead</button></div>}
             <div className={styles.intro}><p className={styles.kicker}>Question {step} of {QUESTIONS.length} · {answered} answered · {question.source}</p><h1 id="question-title" tabIndex={-1}>{question.prompt}</h1><p>Describe yourself as you generally are now, not as you wish to be. There are no right answers. Answer at least three; skip anything that doesn’t fit.</p></div>
             <fieldset className={styles.question} aria-labelledby="question-title">
               <div className={styles.answerList}>{question.anchors.map((anchor, index) => {
@@ -105,7 +110,7 @@ export default function ProfileForm({ initial, logout, paymentRequired, price, t
             </fieldset>
           </section>}
 
-          {step === lastStep && <section className={styles.formSection} aria-labelledby="privacy-title">
+          {step === lastStep && !chatOpen && <section className={styles.formSection} aria-labelledby="privacy-title">
             <div className={styles.intro}><p className={styles.kicker}>One last thing</p><h1 id="privacy-title" tabIndex={-1}>Your data, your choice.</h1><p>Your profile is stored in our database. Other people see only your nickname during introductions.</p></div>
             <div className={styles.privacyBlock}>
               {initial ? <p>Manage your usage analytics choice in <Link href="/analytics/consent">privacy settings</Link>.</p> : <><label className={styles.consent}><input type="checkbox" checked={analyticsConsent} onChange={(event) => setAnalyticsConsent(event.target.checked)} /><span>Allow usage events to be included in aggregated analytics.</span></label><Link href="/analytics/consent" target="_blank">Learn about analytics</Link></>}
@@ -116,10 +121,10 @@ export default function ProfileForm({ initial, logout, paymentRequired, price, t
           </section>}
 
           {error && <div className={styles.error} role="alert"><p>{error}</p>{step === lastStep && answered < 3 && <button type="button" onClick={() => goToStep(1)}>Review questions</button>}</div>}
-          <div className={styles.submitRow}>
+          {!chatOpen && <div className={styles.submitRow}>
             {step > 0 && <button className={styles.backButton} type="button" onClick={() => goToStep(step - 1)}>Back</button>}
             <button className={styles.primary} disabled={saving} type="submit">{saving ? "Saving…" : step < lastStep ? "Continue" : paymentRequired ? `Continue to payment · ${price}` : initial ? "Save preferences" : "See introductions"}</button>
-          </div>
+          </div>}
         </form>
       </main>
     </div>
