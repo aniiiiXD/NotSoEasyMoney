@@ -193,3 +193,28 @@ test("a skipped-quiz pair can still match when both like and basics allow", () =
   assert.equal(resolveMutualConsent(a, b, "like", "like"), "unavailable");
   assert.equal(resolveMutualConsent(a, b, "like", "like", { allowWithoutAnswers: true }), "matched");
 });
+
+test("signals nudge close calls: hello-first and recent activity up, crowded candidates down; unscored stays last", () => {
+  const viewer = profile("viewer");
+  const near = (id: string, token: string, signals?: object) => ({ ...candidate(id, token), signals } as CandidateInput);
+  // identical vectors => identical similarity, so only the signals decide
+  const ranked = rankCandidates(viewer, [
+    near("crowded", "t1", { pendingHellos: 3 }),
+    near("plain", "t2"),
+    near("active", "t3", { activeRecently: true }),
+    near("first", "t4", { likedViewer: true }),
+  ], { pendingCap: 3 });
+  assert.deepEqual(ranked.map((c) => c.candidateId), ["t4", "t3", "t2", "t1"]);
+  assert.equal(ranked[0].saidHello, true);
+  assert.equal(ranked[1].saidHello, undefined);
+  assert.match(ranked[0].explanation, /said hello/);
+  // a hello-first candidate with no shared answers still ranks below a scored one
+  const mixed = rankCandidates(viewer, [
+    { ...candidate("bare", "b1", { vector: firstAnswers(0) }), signals: { likedViewer: true } } as CandidateInput,
+    near("scored", "s1"),
+  ], { allowWithoutAnswers: true, pendingCap: 3 });
+  assert.deepEqual(mixed.map((c) => c.candidateId), ["s1", "b1"]);
+  // no cap configured: pending hellos are ignored
+  const flat = rankCandidates(viewer, [near("c", "a", { pendingHellos: 50 }), near("d", "b")]);
+  assert.deepEqual(flat.map((c) => c.candidateId), ["a", "b"]);
+});

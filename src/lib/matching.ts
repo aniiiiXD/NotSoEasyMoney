@@ -29,14 +29,21 @@ export interface MatchingProfile {
   readonly excludedUserIds: readonly string[];
 }
 
-/**
- * The caller must supply a random opaque token scoped to this viewer and a
- * non-identifying alias. Never substitute a user ID, email, or real name.
- */
+/** Per-candidate facts that nudge ranking without changing who is eligible. */
+export interface CandidateSignals {
+  /** They already said hello to the viewer, so a hello back makes a match. */
+  readonly likedViewer?: boolean;
+  /** Opened the app in the last week. */
+  readonly activeRecently?: boolean;
+  /** Hellos they have received and not yet answered. */
+  readonly pendingHellos?: number;
+}
+
 export interface CandidateInput {
   readonly profile: MatchingProfile;
   readonly candidateId: string;
   readonly blindAlias: string;
+  readonly signals?: CandidateSignals;
 }
 
 /** This is the only candidate data intended for display. */
@@ -44,6 +51,8 @@ export interface Candidate {
   readonly candidateId: string;
   readonly blindAlias: string;
   readonly explanation: string;
+  /** Present and true when this person already said hello to the viewer. */
+  readonly saidHello?: boolean;
 }
 
 export type MatchDecision = "undecided" | "like" | "pass";
@@ -51,10 +60,15 @@ export type MutualConsentOutcome = "unavailable" | "pending" | "matched" | "pass
 
 const MIN_SHARED_ANSWERS = 3;
 const EXPLANATION = "Suggested based on overlapping answers and mutual preferences.";
+const FIRST_EXPLANATION = "They said hello to you first.";
 const BASICS_EXPLANATION = "Suggested based on your preferences. Answer more questions to get closer matches.";
 
 /** When allowWithoutAnswers is set, pairs lacking enough shared answers are still eligible on basics alone, ranked last. */
-export interface MatchOptions { readonly allowWithoutAnswers?: boolean }
+export interface MatchOptions {
+  readonly allowWithoutAnswers?: boolean;
+  /** Unanswered-hello limit used to scale the popularity penalty. 0 or unset: no penalty. */
+  readonly pendingCap?: number;
+}
 
 function nonEmptyString(value: unknown): value is string {
   return typeof value === "string" && value.trim().length > 0;
@@ -152,12 +166,18 @@ export function isEligiblePair(a: MatchingProfile, b: MatchingProfile, options: 
  * malformed candidate pool cannot conflate two identities.
  */
 export function rankCandidates(viewer: MatchingProfile, inputs: readonly CandidateInput[], options: MatchOptions = {}): Candidate[] {
+  const cap = options.pendingCap ?? 0;
   const scored = inputs.flatMap((input) => {
     if (!input || !nonEmptyString(input.candidateId) || !nonEmptyString(input.blindAlias) ||
       !isEligiblePair(viewer, input.profile, options)) return [];
-    const score = similarityScore(viewer, input.profile);
-    // Without enough shared answers a pair ranks below every scored pair (scores are 0..1).
-    return score === null ? (options.allowWithoutAnswers ? [{ input, score: -1 }] : []) : [{ input, score }];
+    const similarity = similarityScore(viewer, input.profile);
+    if (similarity === null && !options.allowWithoutAnswers) return [];
+    const signal = input.signals ?? {};
+    // Similarity is 0..1; an unscored pair starts at -1 so it stays below every scored pair.
+    // Nudges are small: they reorder close calls and never lift an unscored pair above a scored one.
+    const adjust = (signal.likedViewer ? 0.25 : 0) + (signal.activeRecently ? 0.05 : 0) -
+      (cap > 0 ? 0.15 * Math.min(1, (signal.pendingHellos ?? 0) / cap) : 0);
+    return [{ input, score: (similarity ?? -1) + adjust, unscored: similarity === null }];
   });
 
   const tokenCounts = new Map<string, number>();
@@ -171,10 +191,11 @@ export function rankCandidates(viewer: MatchingProfile, inputs: readonly Candida
     .filter(({ input }) => tokenCounts.get(input.candidateId) === 1 && userCounts.get(input.profile.userId) === 1)
     .sort((a, b) => b.score - a.score ||
       (a.input.candidateId < b.input.candidateId ? -1 : a.input.candidateId > b.input.candidateId ? 1 : 0))
-    .map(({ input, score }) => ({
+    .map(({ input, unscored }) => ({
       candidateId: input.candidateId,
       blindAlias: input.blindAlias,
-      explanation: score < 0 ? BASICS_EXPLANATION : EXPLANATION,
+      explanation: input.signals?.likedViewer ? FIRST_EXPLANATION : unscored ? BASICS_EXPLANATION : EXPLANATION,
+      ...(input.signals?.likedViewer ? { saidHello: true } : {}),
     }));
 }
 

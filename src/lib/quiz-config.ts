@@ -27,3 +27,16 @@ export function quizQuestionIds(env: Record<string, string | undefined> = proces
 export function matchWithoutAnswers(env: Record<string, string | undefined> = process.env): boolean {
   return env.MATCH_WITHOUT_ANSWERS?.trim().toLowerCase() !== "false";
 }
+
+/**
+ * A person with this many unanswered hellos stops being shown to new people,
+ * so one popular member is not offered to everyone at once. They are still
+ * shown to anyone they already said hello to. MAX_PENDING_HELLOS=0 turns the
+ * limit off.
+ */
+export function maxPendingHellos(env: Record<string, string | undefined> = process.env): number {
+  const raw = env.MAX_PENDING_HELLOS?.trim();
+  if (raw === undefined || raw === "") return 3;
+  const n = Number(raw);
+  return Number.isInteger(n) && n >= 0 && n <= 1000 ? n : 3;
+}

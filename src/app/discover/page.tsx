@@ -18,6 +18,8 @@ export default async function DiscoverPage() {
   if (!profile) redirect("/join");
   const answered = hasAnswers(profile.answers);
   if (!answered && !matchWithoutAnswers()) redirect("/join?edit=1");
+  // Best effort, at most every 10 minutes: lets recently active members rank slightly higher.
+  void db.query("UPDATE profiles SET last_seen_at = now() WHERE user_id = $1 AND (last_seen_at IS NULL OR last_seen_at < now() - interval '10 minutes')", [userId]).catch(() => {});
   const billing = await discoveryAccess(userId);
   const status = billing.enabled ? await introStatus(userId, billing.mode) : null;
   const introsLeft = status?.left ?? 0;

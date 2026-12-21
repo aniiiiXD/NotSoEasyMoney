@@ -7,7 +7,7 @@ import { isManagedUserId } from "./user-id.ts";
 import { isEligiblePair, rankCandidates, type Candidate, type MatchingProfile } from "./matching.ts";
 import { emptyAnswers, hasAnswers, normalizeAnswers, parsePersonalityAnswers, QUESTIONNAIRE_VERSION, type PersonalityAnswers, type PersonalityVector } from "./personality.ts";
 import { isReservedDemoIdentity, sameMatchingPool } from "./demo.ts";
-import { matchWithoutAnswers } from "./quiz-config.ts";
+import { matchWithoutAnswers, maxPendingHellos } from "./quiz-config.ts";
 import { BillingError, type PaymentMode } from "./billing-config.ts";
 
 export const GENDERS = ["woman", "man", "nonbinary", "another identity"] as const;
@@ -184,10 +184,14 @@ export async function listCandidates(db: Pool, viewerId: string, billing?: { mod
     if (!initialViewer) return null;
     if (isReservedDemoIdentity(viewerId)) return [];
     const poolClause = "substr(p.user_id, 1, 5) <> 'demo:' AND substr(p.user_id, 1, 7) <> 'sample:'";
-    const values = [viewerId];
+    const values = [viewerId, maxPendingHellos()];
     const proposed = await client.query<{ user_id: string }>(`SELECT p.user_id FROM profiles p WHERE p.user_id <> $1 AND p.active = 1 AND ${poolClause}
       AND NOT EXISTS (SELECT 1 FROM decisions d WHERE d.actor_id = $1 AND d.target_id = p.user_id)
       AND NOT EXISTS (SELECT 1 FROM rooms r WHERE (r.user_a = $1 AND r.user_b = p.user_id) OR (r.user_b = $1 AND r.user_a = p.user_id))
+      AND ($2::int <= 0
+        OR EXISTS (SELECT 1 FROM decisions z WHERE z.actor_id = p.user_id AND z.target_id = $1 AND z.decision = 'like')
+        OR (SELECT count(*) FROM decisions x WHERE x.target_id = p.user_id AND x.decision = 'like'
+              AND NOT EXISTS (SELECT 1 FROM decisions y WHERE y.actor_id = p.user_id AND y.target_id = x.actor_id)) < $2::int)
       ORDER BY (p.answers ~ ':[1-5]') DESC, p.user_id COLLATE "C" LIMIT 200`, values);
     if (proposed.rows.length === 0) return [];
     const proposedIds = proposed.rows.map(({ user_id }) => user_id);
@@ -223,9 +227,20 @@ export async function listCandidates(db: Pool, viewerId: string, billing?: { mod
         expires_at = EXCLUDED.expires_at
       RETURNING target_id, token`, [viewerId, now + 7 * 24 * 60 * 60 * 1000, eligible.map(() => randomUUID()), eligible.map(({ row }) => row.user_id), now]);
     const tokenByTarget = new Map(tokens.rows.map(({ target_id, token }) => [target_id, token]));
+    // Signals that reorder close calls: who already said hello to this viewer, who was
+    // active this week, and how many unanswered hellos each candidate is already holding.
+    const eligibleIds = eligible.map(({ row }) => row.user_id);
+    const inboundTargets = new Set((await client.query<{ actor_id: string }>(
+      "SELECT actor_id FROM decisions WHERE target_id = $1 AND decision = 'like' AND actor_id = ANY($2::text[])", [viewerId, eligibleIds])).rows.map((r) => r.actor_id));
+    const pendingByTarget = new Map((await client.query<{ target_id: string; n: string }>(
+      `SELECT x.target_id, count(*) AS n FROM decisions x WHERE x.target_id = ANY($1::text[]) AND x.decision = 'like'
+         AND NOT EXISTS (SELECT 1 FROM decisions y WHERE y.actor_id = x.target_id AND y.target_id = x.actor_id) GROUP BY x.target_id`, [eligibleIds])).rows.map((r) => [r.target_id, Number(r.n)]));
+    const activeIds = new Set((await client.query<{ user_id: string }>(
+      "SELECT user_id FROM profiles WHERE user_id = ANY($1::text[]) AND last_seen_at > now() - interval '7 days'", [eligibleIds])).rows.map((r) => r.user_id));
     const ranked = rankCandidates(viewer, eligible.map(({ row, profile }) => ({
       profile, candidateId: tokenByTarget.get(row.user_id)!, blindAlias: row.alias,
-    })), { allowWithoutAnswers: matchWithoutAnswers() });
+      signals: { likedViewer: inboundTargets.has(row.user_id), activeRecently: activeIds.has(row.user_id), pendingHellos: pendingByTarget.get(row.user_id) ?? 0 },
+    })), { allowWithoutAnswers: matchWithoutAnswers(), pendingCap: maxPendingHellos() });
     if (!billing) return ranked;
     const unlocked = await client.query<{ target_id: string }>(`SELECT i.target_id FROM paid_introductions i
       JOIN payment_orders o ON o.order_id = i.order_id
@@ -235,8 +250,9 @@ export async function listCandidates(db: Pool, viewerId: string, billing?: { mod
     if (billing.reveal) {
       // Retrying the reveal or refreshing never spends another payment while
       // there is an undecided introduction. No eligible person means no spend.
+      // People who already said hello are shown free (below), so a paid reveal skips them.
       const existing = ranked.some(candidate => visibleTargets.has(targetByToken.get(candidate.candidateId)!));
-      const next = ranked.find(candidate => !visibleTargets.has(targetByToken.get(candidate.candidateId)!));
+      const next = ranked.find(candidate => !visibleTargets.has(targetByToken.get(candidate.candidateId)!) && !inboundTargets.has(targetByToken.get(candidate.candidateId)!));
       if (!existing && next) {
         // Lock every paid order first, then count in a fresh statement, so two
         // simultaneous reveals can never spend the same credit.
@@ -252,7 +268,7 @@ export async function listCandidates(db: Pool, viewerId: string, billing?: { mod
         visibleTargets.add(targetId);
       }
     }
-    return ranked.filter(candidate => visibleTargets.has(targetByToken.get(candidate.candidateId)!));
+    return ranked.filter(candidate => visibleTargets.has(targetByToken.get(candidate.candidateId)!) || inboundTargets.has(targetByToken.get(candidate.candidateId)!));
   });
 }
 
@@ -267,7 +283,9 @@ export async function decideCandidate(db: Pool, viewerId: string, token: string,
     const targetId = initial.rows[0]?.target_id;
     if (!targetId || !sameMatchingPool(viewerId, targetId)) return { status: "unavailable", newMatch: null };
     if (paidMode && !(await client.query(`SELECT 1 FROM paid_introductions i JOIN payment_orders o ON o.order_id = i.order_id
-      WHERE i.viewer_id = $1 AND i.target_id = $2 AND i.mode = $3 AND o.status = 'paid'`, [viewerId, targetId, paidMode])).rowCount) throw new BillingError("This introduction has not been unlocked.", 402);
+      WHERE i.viewer_id = $1 AND i.target_id = $2 AND i.mode = $3 AND o.status = 'paid'`, [viewerId, targetId, paidMode])).rowCount
+      // Replying to someone who already said hello to you is free.
+      && !(await client.query("SELECT 1 FROM decisions WHERE actor_id = $1 AND target_id = $2 AND decision = 'like'", [targetId, viewerId])).rowCount) throw new BillingError("This introduction has not been unlocked.", 402);
 
     // Recheck every mutable condition after taking the shared pair locks. This
     // serializes simultaneous likes, blocks, and profile edits for the pair.
