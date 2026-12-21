@@ -22,7 +22,8 @@ export default function ProfileForm({ initial, logout, paymentRequired, price, t
   const lastStep = shown.length + 1;
   const [answers, setAnswers] = useState<PersonalityAnswers>(() => initial?.answers ?? emptyAnswers());
   const [analyticsConsent, setAnalyticsConsent] = useState(initial?.analyticsConsent ?? false);
-  const [step, setStep] = useState(0);
+  // Someone who saved their basics and left comes back to the questions, not the first screen.
+  const [step, setStep] = useState(() => (initial && !hasAnswers(initial.answers) ? 1 : 0));
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
@@ -68,6 +69,10 @@ export default function ProfileForm({ initial, logout, paymentRequired, price, t
     if (step === 0) {
       if (seeking.length === 0) { setError("Choose at least one option for who you’d like to meet."); return; }
       if (Number(minAge) > Number(maxAge)) { setError("Your preferred age range must start at or below the end of the range."); return; }
+    }
+    if (step === 0) {
+      // Save the basics now so leaving mid-quiz never loses the member. Best effort: never blocks the quiz.
+      try { await fetch("/api/profile", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ draft: true, alias, age: Number(age), gender, seeking, minAge: Number(minAge), maxAge: Number(maxAge) }) }); } catch { /* keep going */ }
     }
     if (step < lastStep) { goToStep(step + 1); return; }
     if (answeredTotal < 3) { setError("Please answer at least 3 questions."); return; }

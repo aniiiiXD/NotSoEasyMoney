@@ -1,6 +1,6 @@
 import { auth } from "@/auth";
 import { getDb } from "@/lib/db";
-import { getOwnProfile, saveProfile } from "@/lib/local-matching";
+import { getOwnProfile, saveBasics, saveProfile } from "@/lib/local-matching";
 import { isSameOrigin, readJsonWithLimit, RequestBodyTooLarge } from "@/lib/request";
 import { discoveryAccess } from "@/lib/discovery-access";
 import { withObservability } from "@/lib/observability";
@@ -26,7 +26,11 @@ export async function POST(request: Request) {
     if (!request.headers.get("content-type")?.includes("application/json")) return { actor: userId, response: Response.json({ error: "Expected JSON." }, { status: 415 }) };
     if (Number(request.headers.get("content-length") || 0) > 16384) return { actor: userId, response: Response.json({ error: "Profile is too large." }, { status: 413 }) };
     try {
-      const result = await saveProfile(getDb(), userId, await readJsonWithLimit(request, 16384));
+      const body = await readJsonWithLimit(request, 16384);
+      if ((body as { draft?: unknown } | null)?.draft === true) {
+        return { actor: userId, response: Response.json({ draft: true, ...(await saveBasics(getDb(), userId, body)) }, { headers: { "Cache-Control": "private, no-store" } }) };
+      }
+      const result = await saveProfile(getDb(), userId, body);
       const access = await discoveryAccess(userId);
       return {
         actor: userId,

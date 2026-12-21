@@ -5,7 +5,7 @@ import { recordEventInTransaction, recordRoomEventInTransaction } from "./analyt
 import { lockProfiles, withTransaction } from "./db.ts";
 import { isManagedUserId } from "./user-id.ts";
 import { isEligiblePair, rankCandidates, type Candidate, type MatchingProfile } from "./matching.ts";
-import { emptyAnswers, normalizeAnswers, parsePersonalityAnswers, QUESTIONNAIRE_VERSION, type PersonalityAnswers, type PersonalityVector } from "./personality.ts";
+import { emptyAnswers, hasAnswers, normalizeAnswers, parsePersonalityAnswers, QUESTIONNAIRE_VERSION, type PersonalityAnswers, type PersonalityVector } from "./personality.ts";
 import { isReservedDemoIdentity, sameMatchingPool } from "./demo.ts";
 import { BillingError, type PaymentMode } from "./billing-config.ts";
 
@@ -48,7 +48,7 @@ function compareUserIds(a: string, b: string): number {
 }
 
 /** Validate data at the server boundary; client-side validation is not trusted. */
-export function parseProfileInput(value: unknown): ProfileInput {
+export function parseProfileInput(value: unknown, options: { basicsOnly?: boolean } = {}): ProfileInput {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new TypeError("Profile details are required.");
   const input = value as Record<string, unknown>;
   const alias = typeof input.alias === "string" ? input.alias.trim() : "";
@@ -59,7 +59,7 @@ export function parseProfileInput(value: unknown): ProfileInput {
   if (!Number.isSafeInteger(input.minAge) || !Number.isSafeInteger(input.maxAge) || (input.minAge as number) < 18 || (input.maxAge as number) > 120 || (input.minAge as number) > (input.maxAge as number)) throw new TypeError("Choose a valid age range starting at 18 or older.");
   if (typeof input.analyticsConsent !== "boolean") throw new TypeError("Please choose whether to share usage analytics.");
   const answers = parsePersonalityAnswers(input.answers);
-  if (Object.values(answers).filter((answer) => answer !== null).length < 3) throw new TypeError("Answer at least three questions to find introductions.");
+  if (!options.basicsOnly && Object.values(answers).filter((answer) => answer !== null).length < 3) throw new TypeError("Answer at least three questions to find introductions.");
   return { alias, age: input.age as number, gender: input.gender, seeking: input.seeking, minAge: input.minAge as number, maxAge: input.maxAge as number, answers, analyticsConsent: input.analyticsConsent };
 }
 
@@ -89,6 +89,10 @@ export async function saveProfile(db: Pool, userId: string, value: unknown): Pro
     }
     // All pair-sensitive operations use this same order for profile locks.
     await lockProfiles(client, [userId]);
+    // A profile saved early (basics only) counts as finished the first time answers arrive.
+    const existing = (await client.query<{ answers: string }>("SELECT answers FROM profiles WHERE user_id = $1", [userId])).rows[0];
+    let wasDraft = false;
+    if (existing) { try { wasDraft = !hasAnswers(JSON.parse(existing.answers)); } catch { wasDraft = false; } }
     const values = [userId, profile.alias, profile.age, profile.gender, JSON.stringify(profile.seeking), profile.minAge, profile.maxAge, JSON.stringify(profile.answers), JSON.stringify(vector), QUESTIONNAIRE_VERSION, profile.analyticsConsent ? 1 : 0];
     const inserted = await client.query(`INSERT INTO profiles
       (user_id, alias, age, gender, seeking, min_age, max_age, answers, vector, questionnaire_version, analytics_consent)
@@ -101,14 +105,44 @@ export async function saveProfile(db: Pool, userId: string, value: unknown): Pro
       await client.query(`UPDATE profiles SET alias=$2, age=$3, gender=$4, seeking=$5,
         min_age=$6, max_age=$7, answers=$8, vector=$9, questionnaire_version=$10,
         updated_at=$11 WHERE user_id=$1`, [...values.slice(0, 10), new Date().toISOString()]);
+      // The consent choice is made on the last step, after the early save created the row.
+      if (wasDraft) await client.query("UPDATE profiles SET analytics_consent = $2 WHERE user_id = $1", [userId, profile.analyticsConsent ? 1 : 0]);
     }
 
     await client.query("DELETE FROM candidate_tokens WHERE viewer_id = $1 OR target_id = $1", [userId]);
-    if (created) {
+    if (created || wasDraft) {
       await client.query("UPDATE referral_attributions SET profile_completed_at = now() WHERE user_id = $1 AND profile_completed_at IS NULL", [userId]);
       await recordEventInTransaction(client, userId, "onboarding_completed");
     }
     await recordEventInTransaction(client, userId, "profile_saved");
+    return { created };
+  });
+}
+
+/**
+ * Save only the first screen (nickname, age, who they want to meet) so people
+ * who leave mid-quiz are not lost and can resume. Never touches answers on an
+ * existing profile, never records "onboarding completed", and a profile with
+ * no answers is never matched.
+ */
+export async function saveBasics(db: Pool, userId: string, value: unknown): Promise<{ created: boolean }> {
+  const basics = parseProfileInput({ ...(value as Record<string, unknown>), answers: emptyAnswers(), analyticsConsent: false }, { basicsOnly: true });
+  return withTransaction(db, async (client) => {
+    if (isManagedUserId(userId)) {
+      if (!(await client.query("SELECT user_id FROM app_users WHERE user_id = $1 FOR UPDATE", [userId])).rowCount) throw new Error("Account unavailable");
+    }
+    await lockProfiles(client, [userId]);
+    const inserted = await client.query(`INSERT INTO profiles
+      (user_id, alias, age, gender, seeking, min_age, max_age, answers, vector, questionnaire_version, analytics_consent)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 0)
+      ON CONFLICT (user_id) DO NOTHING RETURNING user_id`,
+      [userId, basics.alias, basics.age, basics.gender, JSON.stringify(basics.seeking), basics.minAge, basics.maxAge, JSON.stringify(basics.answers), JSON.stringify(normalizeAnswers(basics.answers)), QUESTIONNAIRE_VERSION]);
+    const created = inserted.rowCount === 1;
+    if (!created) {
+      await client.query("UPDATE profiles SET alias=$2, age=$3, gender=$4, seeking=$5, min_age=$6, max_age=$7, updated_at=$8 WHERE user_id=$1",
+        [userId, basics.alias, basics.age, basics.gender, JSON.stringify(basics.seeking), basics.minAge, basics.maxAge, new Date().toISOString()]);
+    }
+    await client.query("DELETE FROM candidate_tokens WHERE viewer_id = $1 OR target_id = $1", [userId]);
     return { created };
   });
 }

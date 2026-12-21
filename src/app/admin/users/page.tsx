@@ -41,7 +41,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
       <tbody>{users.map((u) => <tr key={u.user_id}>
         <td>{u.alias ? <Link href={`/admin/users/${encodeURIComponent(u.user_id)}`}><strong>{u.alias}</strong></Link> : <strong>—</strong>}<div className={styles.mono}>{u.user_id}</div></td>
         <td>{u.age ? `${u.age}, ${u.gender}` : "No profile"}</td>
-        <td>{u.active === null ? <span className={`${styles.tag} ${styles.tagMuted}`}>no profile</span> : u.active === 1 ? <span className={styles.tag}>active</span> : <span className={`${styles.tag} ${styles.tagOff}`}>suspended</span>}</td>
+        <td>{u.active === null ? <span className={`${styles.tag} ${styles.tagMuted}`}>no profile</span> : u.active === 1 ? <><span className={styles.tag}>active</span>{u.finished === false && <> <span className={`${styles.tag} ${styles.tagMuted}`}>quiz not done</span></>}</> : <span className={`${styles.tag} ${styles.tagOff}`}>suspended</span>}</td>
         <td>{u.intros_left}</td><td>{u.likes_given}</td><td>{u.rooms}</td><td>{u.reports_against || "—"}</td><td>{when(u.joined)}</td>
         <td><div className={styles.row}>
           {u.active === 1 && <form action={suspend}>{hidden(u.user_id)}<button className={`${styles.btn} ${styles.btnWarn}`} type="submit">Suspend</button></form>}

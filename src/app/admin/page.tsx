@@ -19,7 +19,8 @@ export default async function AdminHome() {
     <p className={styles.lede}>Members, matchmaking and money at a glance. Nothing here shows chat messages or quiz answers.</p>
     <div className={styles.cards}>
       {card("Sign-ups", s.users, "/admin/users")}
-      {card("Profiles complete", s.profiles, "/admin/users")}
+      {card("Quiz finished", s.profiles, "/admin/users")}
+      {card("Started, quiz not finished", s.started, "/admin/users")}
       {card("Active members", s.active, "/admin/users")}
       {card("Suspended", s.suspended, "/admin/users")}
       {card("Likes sent", s.likes)}

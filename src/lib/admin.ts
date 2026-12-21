@@ -16,11 +16,11 @@ export function isAdmin(userId: unknown, env: Record<string, string | undefined>
 const byC = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0); // matches COLLATE "C" for ids
 
 export type AdminStats = {
-  users: number; profiles: number; active: number; suspended: number; rooms: number; openRooms: number; messages: number;
+  users: number; profiles: number; started: number; active: number; suspended: number; rooms: number; openRooms: number; messages: number;
   likes: number; passes: number; openReports: number; paidOrders: number; revenuePaise: number; introsOutstanding: number; introsSpent: number;
 };
 export type AdminUser = {
-  user_id: string; alias: string | null; age: number | null; gender: string | null; seeking: string | null; active: number | null;
+  user_id: string; alias: string | null; age: number | null; gender: string | null; seeking: string | null; active: number | null; finished: boolean | null;
   joined: string; intros_left: number; likes_given: number; rooms: number; reports_against: number;
 };
 export type AdminRoom = { id: string; active: number; created_at: string; a_id: string; a_alias: string; b_id: string; b_alias: string; messages: number; last_message_at: string | null };
@@ -46,8 +46,8 @@ export function createAdminRepo(database: () => Pool = getDb) {
   return {
     async stats(): Promise<AdminStats> {
       const n = async (sql: string) => Number((await database().query<{ n: string | null }>(sql)).rows[0]?.n ?? 0);
-      const [users, profiles, active, rooms, openRooms, messages, likes, passes, openReports, paidOrders, revenuePaise, outstanding, spent] = await Promise.all([
-        n("SELECT count(*) n FROM app_users"), n("SELECT count(*) n FROM profiles"), n("SELECT count(*) n FROM profiles WHERE active = 1"),
+      const [users, profiles, started, active, rooms, openRooms, messages, likes, passes, openReports, paidOrders, revenuePaise, outstanding, spent] = await Promise.all([
+        n("SELECT count(*) n FROM app_users"), n("SELECT count(*) n FROM profiles WHERE answers ~ ':[1-5]'"), n("SELECT count(*) n FROM profiles WHERE answers !~ ':[1-5]'"), n("SELECT count(*) n FROM profiles WHERE active = 1 AND answers ~ ':[1-5]'"),
         n("SELECT count(*) n FROM rooms"), n("SELECT count(*) n FROM rooms WHERE active = 1"), n("SELECT count(*) n FROM messages"),
         n("SELECT count(*) n FROM decisions WHERE decision = 'like'"), n("SELECT count(*) n FROM decisions WHERE decision = 'pass'"),
         n("SELECT count(*) n FROM safety_reports WHERE status = 'open'"),
@@ -55,13 +55,13 @@ export function createAdminRepo(database: () => Pool = getDb) {
         n("SELECT coalesce(sum(amount - amount_refunded), 0) n FROM payment_orders WHERE status = 'paid' AND provider <> 'admin'"),
         n("SELECT coalesce(sum(credits), 0) n FROM payment_orders WHERE status = 'paid'"), n("SELECT count(*) n FROM paid_introductions"),
       ]);
-      return { users, profiles, active, suspended: profiles - active, rooms, openRooms, messages, likes, passes, openReports, paidOrders, revenuePaise, introsOutstanding: Math.max(0, outstanding - spent), introsSpent: spent };
+      return { users, profiles, started, active, suspended: await n("SELECT count(*) n FROM profiles WHERE active = 0"), rooms, openRooms, messages, likes, passes, openReports, paidOrders, revenuePaise, introsOutstanding: Math.max(0, outstanding - spent), introsSpent: spent };
     },
 
     async listUsers(search: string, limit = 100): Promise<AdminUser[]> {
       const q = `%${search.trim().replace(/[\\%_]/g, "\\$&")}%`;
       return (await database().query<AdminUser>(`
-        SELECT u.user_id, p.alias, p.age, p.gender, p.seeking, p.active, u.created_at::text AS joined,
+        SELECT u.user_id, p.alias, p.age, p.gender, p.seeking, p.active, (p.answers ~ ':[1-5]') AS finished, u.created_at::text AS joined,
           GREATEST(0, coalesce((SELECT sum(o.credits) FROM payment_orders o WHERE o.user_id = u.user_id AND o.status = 'paid'), 0)
             - (SELECT count(*) FROM paid_introductions i WHERE i.viewer_id = u.user_id))::int AS intros_left,
           (SELECT count(*) FROM decisions d WHERE d.actor_id = u.user_id AND d.decision = 'like')::int AS likes_given,
