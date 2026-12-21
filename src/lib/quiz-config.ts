@@ -18,3 +18,12 @@ export const SHORT_QUIZ_IDS: readonly PersonalityQuestionId[] = [
 export function quizQuestionIds(env: Record<string, string | undefined> = process.env): readonly PersonalityQuestionId[] {
   return env.QUIZ_MODE?.trim().toLowerCase() === "full" ? QUESTION_IDS : SHORT_QUIZ_IDS;
 }
+
+/**
+ * Members who skipped the quiz are still matched on gender, age and who they
+ * want to meet, ranked below everyone who answered. MATCH_WITHOUT_ANSWERS=false
+ * turns this off (the quiz is then required again).
+ */
+export function matchWithoutAnswers(env: Record<string, string | undefined> = process.env): boolean {
+  return env.MATCH_WITHOUT_ANSWERS?.trim().toLowerCase() !== "false";
+}

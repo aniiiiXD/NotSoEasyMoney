@@ -10,7 +10,7 @@ import styles from "../app.module.css";
 
 const genderOptions = ["woman", "man", "nonbinary", "another identity"] as const;
 
-export default function ProfileForm({ initial, logout, paymentRequired, price, testMode, aiEnabled = false, questionIds }: { initial: ProfileInput | null; logout: () => Promise<void>; paymentRequired: boolean; price: string; testMode: boolean; aiEnabled?: boolean; questionIds: PersonalityQuestionId[] }) {
+export default function ProfileForm({ initial, logout, paymentRequired, price, testMode, aiEnabled = false, questionIds, canSkip = false }: { initial: ProfileInput | null; logout: () => Promise<void>; paymentRequired: boolean; price: string; testMode: boolean; aiEnabled?: boolean; questionIds: PersonalityQuestionId[]; canSkip?: boolean }) {
   const router = useRouter();
   const [alias, setAlias] = useState(initial?.alias ?? "");
   const [age, setAge] = useState(initial ? String(initial.age) : "");
@@ -61,6 +61,16 @@ export default function ProfileForm({ initial, logout, paymentRequired, price, t
     } finally {
       setSaving(false);
     }
+  }
+
+  async function skipQuiz() {
+    // Basics are already saved; make sure, then go meet people. Answers can come later.
+    setSaving(true); setError("");
+    try {
+      const response = await fetch("/api/profile", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ draft: true, alias, age: Number(age), gender, seeking, minAge: Number(minAge), maxAge: Number(maxAge) }) });
+      if (!response.ok) { setError((await response.json().catch(() => ({}))).error ?? "Could not save. Please try again."); return; }
+      router.push("/discover"); router.refresh();
+    } catch { setError("Could not connect. Please try again."); } finally { setSaving(false); }
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -128,6 +138,7 @@ export default function ProfileForm({ initial, logout, paymentRequired, price, t
           </section>}
 
           {error && <div className={styles.error} role="alert"><p>{error}</p>{step === lastStep && answeredTotal < 3 && <button type="button" onClick={() => goToStep(1)}>Review questions</button>}</div>}
+          {canSkip && step >= 1 && step < lastStep && !chatOpen && <p className={styles.helper}>In a hurry? <button type="button" className={styles.backButton} disabled={saving} onClick={() => void skipQuiz()}>Skip for now</button> Answering questions later gives you better matches.</p>}
           {!chatOpen && <div className={styles.submitRow}>
             {step > 0 && <button className={styles.backButton} type="button" onClick={() => goToStep(step - 1)}>Back</button>}
             <button className={styles.primary} disabled={saving} type="submit">{saving ? "Saving…" : step < lastStep ? "Continue" : paymentRequired ? `Continue to payment · ${price}` : initial ? "Save preferences" : "See introductions"}</button>

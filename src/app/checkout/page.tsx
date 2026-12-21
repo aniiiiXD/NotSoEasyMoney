@@ -4,6 +4,7 @@ import { auth } from "@/auth";
 import { getDb } from "@/lib/db";
 import { getOwnProfile } from "@/lib/local-matching";
 import { hasAnswers } from "@/lib/personality";
+import { matchWithoutAnswers } from "@/lib/quiz-config";
 import { discoveryAccess } from "@/lib/discovery-access";
 import { formatPaymentAmount } from "@/lib/billing-config";
 import CheckoutButton from "./checkout-button";
@@ -17,7 +18,7 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
   const userId = (await auth())?.user?.id;
   if (!userId) redirect("/sign-in");
   const profile = await getOwnProfile(getDb(), userId);
-  if (!profile || !hasAnswers(profile.answers)) redirect("/join?edit=1");
+  if (!profile || (!matchWithoutAnswers() && !hasAnswers(profile.answers))) redirect("/join?edit=1");
   const access = await discoveryAccess(userId);
   if (access.allowed) redirect("/discover");
   const { payment } = await searchParams;

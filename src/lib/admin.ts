@@ -185,9 +185,8 @@ export function createAdminRepo(database: () => Pool = getDb) {
       for (const row of rows) {
         if (row.user_id === userId || blocked.has(row.user_id) || row.active !== 1) continue;
         const theirs = toMatching(row);
-        if (!isEligiblePair(mine, theirs)) continue;
-        const score = similarityScore(mine, theirs);
-        if (score === null) continue;
+        if (!isEligiblePair(mine, theirs, { allowWithoutAnswers: true })) continue;
+        const score = similarityScore(mine, theirs) ?? -1; // -1 = matched on preferences only
         list.push({ user_id: row.user_id, alias: row.alias, age: row.age, gender: row.gender, score, decision: decisions.get(row.user_id) ?? null, roomed: roomed.has(row.user_id) });
       }
       list.sort((x, y) => y.score - x.score);

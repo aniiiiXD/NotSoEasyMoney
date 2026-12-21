@@ -172,3 +172,24 @@ test("matching requires two likes and rechecks safety at the point of consent", 
   assert.equal(resolveMutualConsent(a, { ...b, active: false }, "like", "like"), "unavailable");
   assert.equal(resolveMutualConsent(a, b, "like", "invalid" as "like"), "unavailable");
 });
+
+test("without enough shared answers a pair is only eligible when basics-only matching is allowed, and ranks last", () => {
+  const viewer = profile("viewer");
+  const bare = profile("bare", { vector: firstAnswers(0) });
+  assert.equal(isEligiblePair(viewer, bare), false);
+  assert.equal(isEligiblePair(viewer, bare, { allowWithoutAnswers: true }), true);
+  // basics still apply: wrong gender preference stays ineligible
+  const picky = profile("picky", { vector: firstAnswers(0), preferences: { acceptedGenders: ["man"], minAge: 18, maxAge: 45 } });
+  assert.equal(isEligiblePair(viewer, picky, { allowWithoutAnswers: true }), false);
+
+  const ranked = rankCandidates(viewer, [candidate("bare", "a-token", { vector: firstAnswers(0) }), candidate("answered", "z-token")], { allowWithoutAnswers: true });
+  assert.deepEqual(ranked.map((c) => c.candidateId), ["z-token", "a-token"]);
+  assert.match(ranked[1].explanation, /preferences/);
+  assert.equal(rankCandidates(viewer, [candidate("bare", "a-token", { vector: firstAnswers(0) })]).length, 0);
+});
+
+test("a skipped-quiz pair can still match when both like and basics allow", () => {
+  const a = profile("a", { vector: firstAnswers(0) }); const b = profile("b", { vector: firstAnswers(0) });
+  assert.equal(resolveMutualConsent(a, b, "like", "like"), "unavailable");
+  assert.equal(resolveMutualConsent(a, b, "like", "like", { allowWithoutAnswers: true }), "matched");
+});

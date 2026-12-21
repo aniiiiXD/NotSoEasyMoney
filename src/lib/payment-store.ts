@@ -4,6 +4,7 @@ import { getDb, withTransaction } from "./db.ts";
 import { BillingError, type PaymentMode, type PaymentProvider } from "./billing-config.ts";
 import { getOwnProfile } from "./local-matching.ts";
 import { hasAnswers } from "./personality.ts";
+import { matchWithoutAnswers } from "./quiz-config.ts";
 
 export type GatewayOrder = { id: string; amount: number | string; currency: string };
 export type GatewayPayment = { id: string; order_id: string | null; amount: number | string; currency: string; status: string; captured: boolean; amount_refunded?: number };
@@ -34,7 +35,7 @@ export function createPaymentStore(database: () => Pool = getDb) {
         if (!(await client.query("SELECT user_id FROM app_users WHERE user_id = $1 FOR UPDATE", [userId])).rowCount) throw new BillingError("Sign in again to continue.", 401);
         if ((await client.query("SELECT 1 FROM payment_orders o WHERE user_id = $1 AND mode = $2 AND status = 'paid' AND o.credits > (SELECT count(*) FROM paid_introductions i WHERE i.order_id = o.order_id) LIMIT 1", [userId, item.mode])).rowCount) return null;
         const profile = await getOwnProfile(client, userId);
-        if (!profile || !hasAnswers(profile.answers)) throw new BillingError("Finish your profile before payment.", 403);
+        if (!profile || (!matchWithoutAnswers() && !hasAnswers(profile.answers))) throw new BillingError("Finish your profile before payment.", 403);
         const pending = await client.query<StoredOrder>("SELECT * FROM payment_orders WHERE user_id = $1 AND key_id = $2 AND amount = $3 AND credits = $4 AND status IN ('created', 'authorized') AND created_at > now() - interval '1 hour' ORDER BY created_at DESC LIMIT 1", [userId, item.keyId, item.amount, item.credits ?? 1]);
         if (pending.rows[0]) return pending.rows[0];
         const receipt = `mm_${randomUUID().replaceAll("-", "")}`;

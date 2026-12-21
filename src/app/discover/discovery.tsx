@@ -9,7 +9,7 @@ import { useRouter } from "next/navigation";
 type ChoiceResult = { status: "matched" | "pending"; roomId?: string };
 type PendingChoice = { candidateId: string; decision: "like" | "pass" };
 
-export default function Discovery({ alias, initial, logout, billing, isAdmin = false, introsLeft = 0 }: { alias: string; initial: Candidate[]; logout: () => Promise<void>; isAdmin?: boolean; introsLeft?: number; billing: { enabled: boolean; credit: boolean; price: string } }) {
+export default function Discovery({ alias, initial, logout, billing, isAdmin = false, introsLeft = 0, answered = true }: { alias: string; initial: Candidate[]; logout: () => Promise<void>; isAdmin?: boolean; introsLeft?: number; answered?: boolean; billing: { enabled: boolean; credit: boolean; price: string } }) {
   const router = useRouter();
   const [revealing, setRevealing] = useState(false);
   const [candidates, setCandidates] = useState(initial);
@@ -72,6 +72,7 @@ export default function Discovery({ alias, initial, logout, billing, isAdmin = f
     </header>
     <main className={styles.discovery}>
       <div className={styles.discoveryHeader}><p className={styles.kicker}>Your introductions</p><h1>Good to see you, {alias}.</h1><p>Get to know someone, one conversation at a time.</p></div>
+      {!answered && <p className={styles.notice} role="status"><strong>Get better matches.</strong> Answer a few questions and people who fit you will show up first. <Link href="/join?edit=1">Answer now</Link></p>}
       {notice && <p className={styles.notice} role="status">{notice}</p>}
       {billing.enabled && <ol style={{ display: "grid", gap: 6, margin: "0 0 18px", paddingLeft: 20, color: "#5f5d59", fontSize: 14, lineHeight: 1.5 }}>
         <li>Use 1 intro to meet one person.</li>

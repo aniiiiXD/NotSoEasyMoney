@@ -7,6 +7,7 @@ import { isManagedUserId } from "./user-id.ts";
 import { isEligiblePair, rankCandidates, type Candidate, type MatchingProfile } from "./matching.ts";
 import { emptyAnswers, hasAnswers, normalizeAnswers, parsePersonalityAnswers, QUESTIONNAIRE_VERSION, type PersonalityAnswers, type PersonalityVector } from "./personality.ts";
 import { isReservedDemoIdentity, sameMatchingPool } from "./demo.ts";
+import { matchWithoutAnswers } from "./quiz-config.ts";
 import { BillingError, type PaymentMode } from "./billing-config.ts";
 
 export const GENDERS = ["woman", "man", "nonbinary", "another identity"] as const;
@@ -187,7 +188,7 @@ export async function listCandidates(db: Pool, viewerId: string, billing?: { mod
     const proposed = await client.query<{ user_id: string }>(`SELECT p.user_id FROM profiles p WHERE p.user_id <> $1 AND p.active = 1 AND ${poolClause}
       AND NOT EXISTS (SELECT 1 FROM decisions d WHERE d.actor_id = $1 AND d.target_id = p.user_id)
       AND NOT EXISTS (SELECT 1 FROM rooms r WHERE (r.user_a = $1 AND r.user_b = p.user_id) OR (r.user_b = $1 AND r.user_a = p.user_id))
-      ORDER BY p.user_id COLLATE "C" LIMIT 200`, values);
+      ORDER BY (p.answers ~ ':[1-5]') DESC, p.user_id COLLATE "C" LIMIT 200`, values);
     if (proposed.rows.length === 0) return [];
     const proposedIds = proposed.rows.map(({ user_id }) => user_id);
 
@@ -206,7 +207,7 @@ export async function listCandidates(db: Pool, viewerId: string, billing?: { mod
     const viewer = profiles.get(viewerId)!;
     const eligible = rows.flatMap((row) => {
       const profile = profiles.get(row.user_id)!;
-      return isEligiblePair(viewer, profile) ? [{ row, profile }] : [];
+      return isEligiblePair(viewer, profile, { allowWithoutAnswers: matchWithoutAnswers() }) ? [{ row, profile }] : [];
     });
     if (eligible.length === 0) return [];
 
@@ -224,7 +225,7 @@ export async function listCandidates(db: Pool, viewerId: string, billing?: { mod
     const tokenByTarget = new Map(tokens.rows.map(({ target_id, token }) => [target_id, token]));
     const ranked = rankCandidates(viewer, eligible.map(({ row, profile }) => ({
       profile, candidateId: tokenByTarget.get(row.user_id)!, blindAlias: row.alias,
-    })));
+    })), { allowWithoutAnswers: matchWithoutAnswers() });
     if (!billing) return ranked;
     const unlocked = await client.query<{ target_id: string }>(`SELECT i.target_id FROM paid_introductions i
       JOIN payment_orders o ON o.order_id = i.order_id
@@ -278,7 +279,7 @@ export async function decideCandidate(db: Pool, viewerId: string, token: string,
     const previous = await client.query("SELECT 1 FROM decisions WHERE actor_id = $1 AND target_id = $2", [viewerId, targetId]);
     if (!item.rows[0] || !viewer || !target || previous.rows.length > 0) return { status: "unavailable", newMatch: null };
     const profiles = await matchingProfiles(client, [viewer, target]);
-    if (!isEligiblePair(profiles.get(viewerId)!, profiles.get(targetId)!)) return { status: "unavailable", newMatch: null };
+    if (!isEligiblePair(profiles.get(viewerId)!, profiles.get(targetId)!, { allowWithoutAnswers: matchWithoutAnswers() })) return { status: "unavailable", newMatch: null };
 
     await client.query("INSERT INTO decisions(actor_id, target_id, decision) VALUES ($1, $2, $3)", [viewerId, targetId, decision]);
     let status: DecisionResult = decision === "pass" ? "passed" : "pending";

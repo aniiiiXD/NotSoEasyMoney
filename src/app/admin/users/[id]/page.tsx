@@ -57,7 +57,7 @@ export default async function MemberPage({ params, searchParams }: { params: Pro
       <thead><tr><th>Member</th><th>Fit</th><th>{m.alias} chose</th><th /></tr></thead>
       <tbody>{sugg.list.map((s) => <tr key={s.user_id}>
         <td><Link href={`/admin/users/${encodeURIComponent(s.user_id)}`}><strong>{s.alias}</strong></Link> · {s.age}, {s.gender}</td>
-        <td><div className={styles.bar2}><i style={{ width: `${Math.round(s.score * 100)}%` }} /></div>{Math.round(s.score * 100)}%</td>
+        <td>{s.score < 0 ? <span className={styles.hint}>preferences only</span> : <><div className={styles.bar2}><i style={{ width: `${Math.round(s.score * 100)}%` }} /></div>{Math.round(s.score * 100)}%</>}</td>
         <td>{s.roomed ? <span className={styles.tag}>matched</span> : s.decision ?? "not seen"}</td>
         <td>{!s.roomed && <form action={match}><input type="hidden" name="a" value={m.user_id} /><input type="hidden" name="b" value={s.user_id} /><button className={styles.btn} type="submit">Match</button></form>}</td>
       </tr>)}</tbody></table></div>}

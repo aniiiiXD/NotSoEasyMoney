@@ -63,7 +63,7 @@ export default async function MatchingPage({ searchParams }: { searchParams: Pro
         <thead><tr><th>Member</th><th>Score</th><th>{found.me.alias} chose</th><th /></tr></thead>
         <tbody>{found.list.map((s) => <tr key={s.user_id}>
           <td><strong>{s.alias}</strong> · {s.age}, {s.gender}<div className={styles.mono}>{s.user_id}</div></td>
-          <td><div className={styles.bar2}><i style={{ width: `${Math.round(s.score * 100)}%` }} /></div>{Math.round(s.score * 100)}%</td>
+          <td>{s.score < 0 ? <span className={styles.hint}>preferences only</span> : <><div className={styles.bar2}><i style={{ width: `${Math.round(s.score * 100)}%` }} /></div>{Math.round(s.score * 100)}%</>}</td>
           <td>{s.roomed ? <span className={styles.tag}>matched</span> : s.decision ?? "not seen"}</td>
           <td>{!s.roomed && <form action={match}><input type="hidden" name="user" value={user} /><input type="hidden" name="a" value={user} /><input type="hidden" name="b" value={s.user_id} /><button className={styles.btn} type="submit">Match</button></form>}</td>
         </tr>)}</tbody></table></div>}

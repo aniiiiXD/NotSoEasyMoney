@@ -51,6 +51,10 @@ export type MutualConsentOutcome = "unavailable" | "pending" | "matched" | "pass
 
 const MIN_SHARED_ANSWERS = 3;
 const EXPLANATION = "Suggested based on overlapping answers and mutual preferences.";
+const BASICS_EXPLANATION = "Suggested based on your preferences. Answer more questions to get closer matches.";
+
+/** When allowWithoutAnswers is set, pairs lacking enough shared answers are still eligible on basics alone, ranked last. */
+export interface MatchOptions { readonly allowWithoutAnswers?: boolean }
 
 function nonEmptyString(value: unknown): value is string {
   return typeof value === "string" && value.trim().length > 0;
@@ -123,7 +127,7 @@ export function similarityScore(a: MatchingProfile, b: MatchingProfile): number 
 }
 
 /** Fail closed unless both people satisfy every rule. */
-export function isEligiblePair(a: MatchingProfile, b: MatchingProfile): boolean {
+export function isEligiblePair(a: MatchingProfile, b: MatchingProfile, options: MatchOptions = {}): boolean {
   if (!validProfile(a) || !validProfile(b) || a.userId === b.userId) return false;
   if (a.blockedUserIds.includes(b.userId) || b.blockedUserIds.includes(a.userId) ||
     a.excludedUserIds.includes(b.userId) || b.excludedUserIds.includes(a.userId)) return false;
@@ -139,7 +143,7 @@ export function isEligiblePair(a: MatchingProfile, b: MatchingProfile): boolean 
     bAge < aPreferences.minAge || bAge > aPreferences.maxAge ||
     aAge < bPreferences.minAge || aAge > bPreferences.maxAge) return false;
 
-  return similarityScore(a, b) !== null;
+  return options.allowWithoutAnswers === true || similarityScore(a, b) !== null;
 }
 
 /**
@@ -147,12 +151,13 @@ export function isEligiblePair(a: MatchingProfile, b: MatchingProfile): boolean 
  * opaque token. Duplicate tokens or duplicate people are discarded so a
  * malformed candidate pool cannot conflate two identities.
  */
-export function rankCandidates(viewer: MatchingProfile, inputs: readonly CandidateInput[]): Candidate[] {
+export function rankCandidates(viewer: MatchingProfile, inputs: readonly CandidateInput[], options: MatchOptions = {}): Candidate[] {
   const scored = inputs.flatMap((input) => {
     if (!input || !nonEmptyString(input.candidateId) || !nonEmptyString(input.blindAlias) ||
-      !isEligiblePair(viewer, input.profile)) return [];
+      !isEligiblePair(viewer, input.profile, options)) return [];
     const score = similarityScore(viewer, input.profile);
-    return score === null ? [] : [{ input, score }];
+    // Without enough shared answers a pair ranks below every scored pair (scores are 0..1).
+    return score === null ? (options.allowWithoutAnswers ? [{ input, score: -1 }] : []) : [{ input, score }];
   });
 
   const tokenCounts = new Map<string, number>();
@@ -166,10 +171,10 @@ export function rankCandidates(viewer: MatchingProfile, inputs: readonly Candida
     .filter(({ input }) => tokenCounts.get(input.candidateId) === 1 && userCounts.get(input.profile.userId) === 1)
     .sort((a, b) => b.score - a.score ||
       (a.input.candidateId < b.input.candidateId ? -1 : a.input.candidateId > b.input.candidateId ? 1 : 0))
-    .map(({ input }) => ({
+    .map(({ input, score }) => ({
       candidateId: input.candidateId,
       blindAlias: input.blindAlias,
-      explanation: EXPLANATION,
+      explanation: score < 0 ? BASICS_EXPLANATION : EXPLANATION,
     }));
 }
 
@@ -183,8 +188,9 @@ export function resolveMutualConsent(
   b: MatchingProfile,
   aDecision: MatchDecision,
   bDecision: MatchDecision,
+  options: MatchOptions = {},
 ): MutualConsentOutcome {
-  if (!isEligiblePair(a, b)) return "unavailable";
+  if (!isEligiblePair(a, b, options)) return "unavailable";
   if (!["undecided", "like", "pass"].includes(aDecision) ||
     !["undecided", "like", "pass"].includes(bDecision)) return "unavailable";
   if (aDecision === "pass" || bDecision === "pass") return "passed";
