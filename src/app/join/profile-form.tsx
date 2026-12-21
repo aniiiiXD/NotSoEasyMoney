@@ -3,7 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { emptyAnswers, hasAnswers, QUESTIONS, type AnswerValue, type PersonalityAnswers, type PersonalityQuestionId } from "@/lib/personality";
+import { emptyAnswers, hasEnoughAnswers, QUESTIONS, type AnswerValue, type PersonalityAnswers, type PersonalityQuestionId } from "@/lib/personality";
 import type { ProfileInput } from "@/lib/local-matching";
 import AiInterview from "./ai-interview";
 import styles from "../app.module.css";
@@ -23,7 +23,11 @@ export default function ProfileForm({ initial, logout, paymentRequired, price, t
   const [answers, setAnswers] = useState<PersonalityAnswers>(() => initial?.answers ?? emptyAnswers());
   const [analyticsConsent, setAnalyticsConsent] = useState(initial?.analyticsConsent ?? false);
   // Someone who saved their basics and left comes back to the questions, not the first screen.
-  const [step, setStep] = useState(() => (initial && !hasAnswers(initial.answers) ? 1 : 0));
+  const [step, setStep] = useState(() => {
+    if (!initial || hasEnoughAnswers(initial.answers)) return 0;
+    const firstOpen = shown.findIndex((q) => initial.answers[q.id] === null);
+    return firstOpen === -1 ? 1 : firstOpen + 1;
+  });
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
@@ -63,6 +67,12 @@ export default function ProfileForm({ initial, logout, paymentRequired, price, t
     }
   }
 
+  /** Best effort: keep the basics and the answers so far, so leaving at any step loses nothing. */
+  async function saveDraft(withAnswers: boolean) {
+    const basics = { draft: true, alias, age: Number(age), gender, seeking, minAge: Number(minAge), maxAge: Number(maxAge) };
+    try { await fetch("/api/profile", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(withAnswers ? { ...basics, answers } : basics) }); } catch { /* keep going */ }
+  }
+
   async function skipQuiz() {
     // Basics are already saved; make sure, then go meet people. Answers can come later.
     setSaving(true); setError("");
@@ -80,10 +90,8 @@ export default function ProfileForm({ initial, logout, paymentRequired, price, t
       if (seeking.length === 0) { setError("Choose at least one option for who you’d like to meet."); return; }
       if (Number(minAge) > Number(maxAge)) { setError("Your preferred age range must start at or below the end of the range."); return; }
     }
-    if (step === 0) {
-      // Save the basics now so leaving mid-quiz never loses the member. Best effort: never blocks the quiz.
-      try { await fetch("/api/profile", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ draft: true, alias, age: Number(age), gender, seeking, minAge: Number(minAge), maxAge: Number(maxAge) }) }); } catch { /* keep going */ }
-    }
+    // Save after every step so leaving mid-quiz never loses the member or their answers. Never blocks the quiz.
+    if (step < lastStep) await saveDraft(step > 0);
     if (step < lastStep) { goToStep(step + 1); return; }
     if (answeredTotal < 3) { setError("Please answer at least 3 questions."); return; }
     await saveProfile({ alias, age: Number(age), gender, seeking, minAge: Number(minAge), maxAge: Number(maxAge), answers, analyticsConsent });
@@ -98,7 +106,7 @@ export default function ProfileForm({ initial, logout, paymentRequired, price, t
         </div>
       </header>
       <main className={styles.narrow}>
-        {initial && !hasAnswers(initial.answers) && step === 0 && <p className={styles.demoNote}><strong>New questions.</strong> We’ve updated the questionnaire. Please answer the new questions to keep getting introductions.</p>}
+        {initial && !hasEnoughAnswers(initial.answers) && step === 0 && <p className={styles.demoNote}><strong>New questions.</strong> We’ve updated the questionnaire. Please answer the new questions to keep getting introductions.</p>}
         <div className={styles.progressHeader} aria-live="polite"><span>{initial ? "Edit profile" : "Your profile"}</span><span>Step {step + 1} of {lastStep + 1}</span></div>
         <div className={styles.progressTrack} aria-hidden="true"><span style={{ width: `${((step + 1) / (lastStep + 1)) * 100}%` }} /></div>
         <form className={styles.form} onSubmit={submit}>

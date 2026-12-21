@@ -122,13 +122,17 @@ export async function saveProfile(db: Pool, userId: string, value: unknown): Pro
 }
 
 /**
- * Save only the first screen (nickname, age, who they want to meet) so people
- * who leave mid-quiz are not lost and can resume. Never touches answers on an
- * existing profile, never records "onboarding completed", and a profile with
- * no answers is never matched.
+ * Save a draft: the first screen (nickname, age, who they want to meet) and,
+ * when sent, the quiz answers so far, so people who leave mid-quiz are not lost
+ * and can resume. Without `answers` an existing profile's answers are left
+ * alone. Never records "onboarding completed".
  */
 export async function saveBasics(db: Pool, userId: string, value: unknown): Promise<{ created: boolean }> {
   const basics = parseProfileInput({ ...(value as Record<string, unknown>), answers: emptyAnswers(), analyticsConsent: false }, { basicsOnly: true });
+  // Optional: progress so far in the quiz. Without it, existing answers are left untouched.
+  const rawAnswers = (value as Record<string, unknown>).answers;
+  const progress = rawAnswers === undefined ? null : parsePersonalityAnswers(rawAnswers);
+  const answers = progress ?? basics.answers;
   return withTransaction(db, async (client) => {
     if (isManagedUserId(userId)) {
       if (!(await client.query("SELECT user_id FROM app_users WHERE user_id = $1 FOR UPDATE", [userId])).rowCount) throw new Error("Account unavailable");
@@ -138,11 +142,17 @@ export async function saveBasics(db: Pool, userId: string, value: unknown): Prom
       (user_id, alias, age, gender, seeking, min_age, max_age, answers, vector, questionnaire_version, analytics_consent)
       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 0)
       ON CONFLICT (user_id) DO NOTHING RETURNING user_id`,
-      [userId, basics.alias, basics.age, basics.gender, JSON.stringify(basics.seeking), basics.minAge, basics.maxAge, JSON.stringify(basics.answers), JSON.stringify(normalizeAnswers(basics.answers)), QUESTIONNAIRE_VERSION]);
+      [userId, basics.alias, basics.age, basics.gender, JSON.stringify(basics.seeking), basics.minAge, basics.maxAge, JSON.stringify(answers), JSON.stringify(normalizeAnswers(answers)), QUESTIONNAIRE_VERSION]);
     const created = inserted.rowCount === 1;
     if (!created) {
-      await client.query("UPDATE profiles SET alias=$2, age=$3, gender=$4, seeking=$5, min_age=$6, max_age=$7, updated_at=$8 WHERE user_id=$1",
-        [userId, basics.alias, basics.age, basics.gender, JSON.stringify(basics.seeking), basics.minAge, basics.maxAge, new Date().toISOString()]);
+      const now = new Date().toISOString();
+      if (progress) {
+        await client.query("UPDATE profiles SET alias=$2, age=$3, gender=$4, seeking=$5, min_age=$6, max_age=$7, answers=$8, vector=$9, questionnaire_version=$10, updated_at=$11 WHERE user_id=$1",
+          [userId, basics.alias, basics.age, basics.gender, JSON.stringify(basics.seeking), basics.minAge, basics.maxAge, JSON.stringify(progress), JSON.stringify(normalizeAnswers(progress)), QUESTIONNAIRE_VERSION, now]);
+      } else {
+        await client.query("UPDATE profiles SET alias=$2, age=$3, gender=$4, seeking=$5, min_age=$6, max_age=$7, updated_at=$8 WHERE user_id=$1",
+          [userId, basics.alias, basics.age, basics.gender, JSON.stringify(basics.seeking), basics.minAge, basics.maxAge, now]);
+      }
     }
     await client.query("DELETE FROM candidate_tokens WHERE viewer_id = $1 OR target_id = $1", [userId]);
     return { created };

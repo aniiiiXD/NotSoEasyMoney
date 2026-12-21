@@ -171,3 +171,9 @@ export function answersInOrder(values: readonly AnswerValue[]): PersonalityAnswe
 export function hasAnswers(answers: PersonalityAnswers): boolean {
   return Object.values(answers).some((answer) => answer !== null);
 }
+
+/** The same bar a finished quiz must clear; partial progress above it is kept and usable. */
+export const MIN_ANSWERS = 3;
+export function hasEnoughAnswers(answers: PersonalityAnswers): boolean {
+  return Object.values(answers).filter((answer) => answer !== null).length >= MIN_ANSWERS;
+}
