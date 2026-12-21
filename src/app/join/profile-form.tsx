@@ -24,10 +24,12 @@ export default function ProfileForm({ initial, logout, paymentRequired, price, t
   const [analyticsConsent, setAnalyticsConsent] = useState(initial?.analyticsConsent ?? false);
   // Someone who saved their basics and left comes back to the questions, not the first screen.
   const [step, setStep] = useState(() => {
-    if (!initial || hasEnoughAnswers(initial.answers)) return 0;
+    if (!initial || initial.seeking.length === 0 || hasEnoughAnswers(initial.answers)) return 0;
     const firstOpen = shown.findIndex((q) => initial.answers[q.id] === null);
     return firstOpen === -1 ? 1 : firstOpen + 1;
   });
+  // The first screen is two short parts: about you, then who you want to meet. Each is saved.
+  const [part, setPart] = useState<"about" | "prefs">(() => initial && initial.seeking.length === 0 ? "prefs" : "about");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
@@ -86,6 +88,13 @@ export default function ProfileForm({ initial, logout, paymentRequired, price, t
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
+    if (step === 0 && part === "about") {
+      setSaving(true);
+      try { await fetch("/api/profile", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ draft: true, stage: "about", alias, age: Number(age), gender }) }); } catch { /* keep going */ }
+      setSaving(false);
+      setPart("prefs"); setError(""); window.scrollTo({ top: 0 });
+      return;
+    }
     if (step === 0) {
       if (seeking.length === 0) { setError("Choose at least one option for who you’d like to meet."); return; }
       if (Number(minAge) > Number(maxAge)) { setError("Your preferred age range must start at or below the end of the range."); return; }
@@ -107,19 +116,19 @@ export default function ProfileForm({ initial, logout, paymentRequired, price, t
       </header>
       <main className={styles.narrow}>
         {initial && !hasEnoughAnswers(initial.answers) && step === 0 && <p className={styles.demoNote}><strong>New questions.</strong> We’ve updated the questionnaire. Please answer the new questions to keep getting introductions.</p>}
-        <div className={styles.progressHeader} aria-live="polite"><span>{initial ? "Edit profile" : "Your profile"}</span><span>Step {step + 1} of {lastStep + 1}</span></div>
-        <div className={styles.progressTrack} aria-hidden="true"><span style={{ width: `${((step + 1) / (lastStep + 1)) * 100}%` }} /></div>
+        <div className={styles.progressHeader} aria-live="polite"><span>{initial ? "Edit profile" : "Your profile"}</span><span>Step {step === 0 ? (part === "about" ? 1 : 2) : step + 2} of {lastStep + 2}</span></div>
+        <div className={styles.progressTrack} aria-hidden="true"><span style={{ width: `${((step === 0 ? (part === "about" ? 1 : 2) : step + 2) / (lastStep + 2)) * 100}%` }} /></div>
         <form className={styles.form} onSubmit={submit}>
           {step === 0 && <section className={styles.formSection} aria-labelledby="about-title">
-            <div className={styles.intro}><p className={styles.kicker}>Tell us about you</p><h1 id="about-title">A little about you.</h1><p>Choose a nickname that doesn’t identify you. Mystery Match is for adults 18 and over.</p></div>
+            <div className={styles.intro}><p className={styles.kicker}>{part === "about" ? "Step 1" : "Step 2"}</p><h1 id="about-title">{part === "about" ? "Pick a nickname." : "Who do you want to meet?"}</h1><p>{part === "about" ? "Use a name that is not your real name. You must be 18 or older." : "Choose who you want to meet and their age."}</p></div>
             {paymentRequired && <p className={styles.notice}>Each new introduction costs {price} after your profile is ready. {testMode && "Test mode: no real money is charged."}</p>}
-            <div className={styles.fieldGrid}>
+            {part === "about" && <div className={styles.fieldGrid}>
               <label className={styles.field}>Your nickname<input required minLength={2} maxLength={24} value={alias} onChange={(event) => setAlias(event.target.value)} placeholder="e.g. moonbeam" autoComplete="off" /></label>
               <label className={styles.field}>Your age<input required type="number" min={18} max={120} value={age} onChange={(event) => setAge(event.target.value)} placeholder="18+" inputMode="numeric" /></label>
               <label className={styles.field}>I identify as<select required value={gender} onChange={(event) => setGender(event.target.value)}><option value="">Choose one</option>{genderOptions.map((option) => <option key={option} value={option}>{option[0].toUpperCase() + option.slice(1)}</option>)}</select></label>
-            </div>
-            <fieldset className={styles.fieldset}><legend>I’d like to meet</legend><div className={styles.choiceRow}>{genderOptions.map((option) => <label className={styles.choice} key={option}><input type="checkbox" checked={seeking.includes(option)} onChange={(event) => setSeeking((previous) => event.target.checked ? [...previous, option] : previous.filter((item) => item !== option))} /><span>{option[0].toUpperCase() + option.slice(1)}</span></label>)}</div></fieldset>
-            <div className={styles.ageRow}><label className={styles.field}>Preferred age from<input type="number" required min={18} max={120} value={minAge} onChange={(event) => setMinAge(event.target.value)} inputMode="numeric" /></label><label className={styles.field}>To<input type="number" required min={18} max={120} value={maxAge} onChange={(event) => setMaxAge(event.target.value)} inputMode="numeric" /></label></div>
+            </div>}
+            {part === "prefs" && <fieldset className={styles.fieldset}><legend>I’d like to meet</legend><div className={styles.choiceRow}>{genderOptions.map((option) => <label className={styles.choice} key={option}><input type="checkbox" checked={seeking.includes(option)} onChange={(event) => setSeeking((previous) => event.target.checked ? [...previous, option] : previous.filter((item) => item !== option))} /><span>{option[0].toUpperCase() + option.slice(1)}</span></label>)}</div></fieldset>}
+            {part === "prefs" && <div className={styles.ageRow}><label className={styles.field}>Preferred age from<input type="number" required min={18} max={120} value={minAge} onChange={(event) => setMinAge(event.target.value)} inputMode="numeric" /></label><label className={styles.field}>To<input type="number" required min={18} max={120} value={maxAge} onChange={(event) => setMaxAge(event.target.value)} inputMode="numeric" /></label></div>}
           </section>}
 
           {chatOpen && <AiInterview onCancel={() => setChatOpen(false)} onDone={(inferred) => { setAnswers(inferred); setSkipped(new Set()); setChatOpen(false); goToStep(lastStep); }} />}
@@ -148,7 +157,7 @@ export default function ProfileForm({ initial, logout, paymentRequired, price, t
           {error && <div className={styles.error} role="alert"><p>{error}</p>{step === lastStep && answeredTotal < 3 && <button type="button" onClick={() => goToStep(1)}>Review questions</button>}</div>}
           {canSkip && step >= 1 && step < lastStep && !chatOpen && <p className={styles.helper}>In a hurry? <button type="button" className={styles.backButton} disabled={saving} onClick={() => void skipQuiz()}>Skip for now</button> Answering questions later gives you better matches.</p>}
           {!chatOpen && <div className={styles.submitRow}>
-            {step > 0 && <button className={styles.backButton} type="button" onClick={() => goToStep(step - 1)}>Back</button>}
+            {(step > 0 || part === "prefs") && <button className={styles.backButton} type="button" onClick={() => { if (step === 0) { setPart("about"); window.scrollTo({ top: 0 }); } else if (step === 1) { setPart("prefs"); goToStep(0); } else goToStep(step - 1); }}>Back</button>}
             <button className={styles.primary} disabled={saving} type="submit">{saving ? "Saving…" : step < lastStep ? "Continue" : paymentRequired ? `Continue to payment · ${price}` : initial ? "Save preferences" : "See introductions"}</button>
           </div>}
         </form>

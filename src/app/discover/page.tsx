@@ -16,6 +16,7 @@ export default async function DiscoverPage() {
   const db = getDb();
   const profile = await getOwnProfile(db, userId);
   if (!profile) redirect("/join");
+  if (profile.seeking.length === 0) redirect("/join");
   const answered = hasAnswers(profile.answers);
   if (!answered && !matchWithoutAnswers()) redirect("/join?edit=1");
   // Best effort, at most every 10 minutes: lets recently active members rank slightly higher.

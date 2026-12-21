@@ -128,6 +128,25 @@ export async function saveProfile(db: Pool, userId: string, value: unknown): Pro
  * alone. Never records "onboarding completed".
  */
 export async function saveBasics(db: Pool, userId: string, value: unknown): Promise<{ created: boolean }> {
+  // First screen only (nickname, age, gender): keep the member now, ask who they want to meet next.
+  if ((value as { stage?: unknown } | null)?.stage === "about") {
+    const about = parseProfileInput({ ...(value as Record<string, unknown>), seeking: ["woman"], minAge: 18, maxAge: 99, answers: emptyAnswers(), analyticsConsent: false }, { basicsOnly: true });
+    return withTransaction(db, async (client) => {
+      if (isManagedUserId(userId)) {
+        if (!(await client.query("SELECT user_id FROM app_users WHERE user_id = $1 FOR UPDATE", [userId])).rowCount) throw new Error("Account unavailable");
+      }
+      await lockProfiles(client, [userId]);
+      // New members start with no "who to meet" choice, so nobody is matched until they pick one.
+      const inserted = await client.query(`INSERT INTO profiles
+        (user_id, alias, age, gender, seeking, min_age, max_age, answers, vector, questionnaire_version, analytics_consent)
+        VALUES ($1, $2, $3, $4, '[]', 18, 99, $5, $6, $7, 0)
+        ON CONFLICT (user_id) DO NOTHING RETURNING user_id`,
+        [userId, about.alias, about.age, about.gender, JSON.stringify(about.answers), JSON.stringify(normalizeAnswers(about.answers)), QUESTIONNAIRE_VERSION]);
+      if (inserted.rowCount !== 1) await client.query("UPDATE profiles SET alias=$2, age=$3, gender=$4, updated_at=$5 WHERE user_id=$1", [userId, about.alias, about.age, about.gender, new Date().toISOString()]);
+      await client.query("DELETE FROM candidate_tokens WHERE viewer_id = $1 OR target_id = $1", [userId]);
+      return { created: inserted.rowCount === 1 };
+    });
+  }
   const basics = parseProfileInput({ ...(value as Record<string, unknown>), answers: emptyAnswers(), analyticsConsent: false }, { basicsOnly: true });
   // Optional: progress so far in the quiz. Without it, existing answers are left untouched.
   const rawAnswers = (value as Record<string, unknown>).answers;
