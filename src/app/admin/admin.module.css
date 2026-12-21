@@ -31,7 +31,7 @@
 .btnWarn { color: #8a3b3b; border-color: #e8c6c6; }
 .form { display: flex; gap: 8px; flex-wrap: wrap; align-items: end; padding: 16px; border: 1px solid #e3e1dc; border-radius: 8px; background: #fff; }
 .form label { display: grid; gap: 5px; font-size: 12px; font-weight: 650; color: #5f5d59; flex: 1 1 220px; }
-.form input { min-height: 38px; padding: 0 10px; border: 1px solid #deddd7; border-radius: 6px; font-size: 14px; }
+.form input, .form select { min-height: 38px; padding: 0 10px; border: 1px solid #deddd7; border-radius: 6px; font-size: 14px; background: #fff; }
 .hint { color: #77736f; font-size: 12px; margin: 8px 0 0; }
 .bar2 { height: 6px; border-radius: 3px; background: #ece9e3; min-width: 60px; }
 .bar2 i { display: block; height: 100%; border-radius: 3px; background: #6b5bd6; }

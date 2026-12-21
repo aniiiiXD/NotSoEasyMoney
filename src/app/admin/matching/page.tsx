@@ -24,7 +24,9 @@ export default async function MatchingPage({ searchParams }: { searchParams: Pro
   await requireAdmin();
   const { user = "", msg } = await searchParams;
   const repo = createAdminRepo();
-  const [rooms, found] = await Promise.all([repo.listRooms(), user ? repo.suggestions(user.trim()) : Promise.resolve(null)]);
+  const [rooms, found, users] = await Promise.all([repo.listRooms(), user ? repo.suggestions(user.trim()) : Promise.resolve(null), repo.listUsers("", 500)]);
+  const members = users.filter((u) => u.alias).sort((x, y) => (x.alias ?? "").localeCompare(y.alias ?? "", undefined, { sensitivity: "base" }));
+  const options = members.map((u) => <option key={u.user_id} value={u.user_id}>{u.alias} · {u.age}, {u.gender}</option>);
   return <AdminShell current="/admin/matching">
     <h1>Matchmaking</h1>
     <p className={styles.lede}>Introduce two members yourself, close or reopen chats, and see who the app would rank best for someone. Scores are for you only and are never shown to members.</p>
@@ -33,15 +35,15 @@ export default async function MatchingPage({ searchParams }: { searchParams: Pro
     <h2>Introduce two members</h2>
     <form className={styles.form} action={match}>
       <input type="hidden" name="user" value={user} />
-      <label>First member (user id)<input name="a" required defaultValue={user} placeholder="google:1234…" /></label>
-      <label>Second member (user id)<input name="b" required placeholder="password:…" /></label>
+      <label>First member<select name="a" required defaultValue={user}><option value="" disabled>Choose a member…</option>{options}</select></label>
+      <label>Second member<select name="b" required defaultValue=""><option value="" disabled>Choose a member…</option>{options}</select></label>
       <button className={`${styles.btn} ${styles.btnDark}`} type="submit">Match them</button>
     </form>
-    <p className={styles.hint}>Records a like both ways and opens the chat. Refused if either is suspended or has blocked the other. Copy ids from the Members page.</p>
+    <p className={styles.hint}>Records a like both ways and opens the chat. Refused if either is suspended or has blocked the other.</p>
 
     <h2>Best matches for a member</h2>
     <form className={styles.form} method="get">
-      <label>User id<input name="user" defaultValue={user} placeholder="google:1234…" /></label>
+      <label>Member<select name="user" defaultValue={user}><option value="" disabled>Choose a member…</option>{options}</select></label>
       <button className={styles.btn} type="submit">Show</button>
     </form>
     {found && (found.me === null ? <p className={styles.hint}>No profile for that id.</p> : <>
