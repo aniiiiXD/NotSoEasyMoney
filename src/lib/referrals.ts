@@ -14,7 +14,7 @@ export function normalizeReferralCode(input: string): string | null {
 /** Access to exact influencer counts is restricted separately from analytics. */
 export function isReferralAdmin(userId: unknown, env: Record<string, string | undefined> = process.env): boolean {
   if (typeof userId !== "string" || !userId || userId.length > 512) return false;
-  return (env.REFERRAL_ADMIN_USER_IDS ?? "").split(",").map((id) => id.trim()).filter(Boolean).includes(userId);
+  return `${env.REFERRAL_ADMIN_USER_IDS ?? ""},${env.ADMIN_USER_IDS ?? ""}`.split(",").map((id) => id.trim()).filter(Boolean).includes(userId);
 }
 
 export type ReferralSummary = { code: string; label: string; active: boolean; clicks: number; signups: number; profiles: number; payments: number; url: string; qrUrl: string };

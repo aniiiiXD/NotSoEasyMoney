@@ -279,5 +279,5 @@ export function createUpiHandlers(dependencies: {
 /** Exact account IDs (google:… or password:…) allowed to confirm UPI payments by hand. */
 export function isUpiAdmin(userId: unknown, env: Record<string, string | undefined> = process.env): boolean {
   if (typeof userId !== "string" || !userId || userId.length > 512) return false;
-  return (env.UPI_ADMIN_USER_IDS ?? "").split(",").map(id => id.trim()).filter(Boolean).includes(userId);
+  return `${env.UPI_ADMIN_USER_IDS ?? ""},${env.ADMIN_USER_IDS ?? ""}`.split(",").map(id => id.trim()).filter(Boolean).includes(userId);
 }

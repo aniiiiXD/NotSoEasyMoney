@@ -19,7 +19,7 @@ export type Observation = {
 /** Exact authenticated Google user IDs permitted to open the observability dashboard. */
 export function isObservabilityAdmin(userId: unknown, env: Record<string, string | undefined> = process.env): boolean {
   if (typeof userId !== "string" || !userId || userId.length > 512) return false;
-  return (env.OBSERVABILITY_ADMIN_USER_IDS ?? "").split(",").map((id) => id.trim()).filter(Boolean).includes(userId);
+  return `${env.OBSERVABILITY_ADMIN_USER_IDS ?? ""},${env.ADMIN_USER_IDS ?? ""}`.split(",").map((id) => id.trim()).filter(Boolean).includes(userId);
 }
 
 /** Fire-and-forget: a logging failure must never affect the member request. */
