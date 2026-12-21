@@ -9,7 +9,7 @@ import { useRouter } from "next/navigation";
 type ChoiceResult = { status: "matched" | "pending"; roomId?: string };
 type PendingChoice = { candidateId: string; decision: "like" | "pass" };
 
-export default function Discovery({ alias, initial, logout, billing }: { alias: string; initial: Candidate[]; logout: () => Promise<void>; billing: { enabled: boolean; credit: boolean; price: string } }) {
+export default function Discovery({ alias, initial, logout, billing, isAdmin = false }: { alias: string; initial: Candidate[]; logout: () => Promise<void>; isAdmin?: boolean; billing: { enabled: boolean; credit: boolean; price: string } }) {
   const router = useRouter();
   const [revealing, setRevealing] = useState(false);
   const [candidates, setCandidates] = useState(initial);
@@ -68,7 +68,7 @@ export default function Discovery({ alias, initial, logout, billing }: { alias: 
   return <div className={styles.page}>
     <header className={styles.header}>
       <div className={styles.headerTop}><Link href="/" className={styles.wordmark}><span className="brand-mark" aria-hidden="true" />Mystery Match</Link><form action={logout}><button className={styles.signOut} type="submit">Sign out</button></form></div>
-      <nav className={styles.appNav} aria-label="Main navigation"><Link href="/discover" aria-current="page">Discover</Link><Link href="/chat">Conversations</Link><Link href="/join?edit=1">Preferences</Link><Link href="/account">Account & support</Link></nav>
+      <nav className={styles.appNav} aria-label="Main navigation"><Link href="/discover" aria-current="page">Discover</Link><Link href="/chat">Conversations</Link><Link href="/join?edit=1">Preferences</Link><Link href="/account">Account & support</Link>{isAdmin && <Link href="/admin">Admin</Link>}</nav>
     </header>
     <main className={styles.discovery}>
       <div className={styles.discoveryHeader}><p className={styles.kicker}>Your introductions</p><h1>Good to see you, {alias}.</h1><p>Get to know someone, one conversation at a time.</p></div>

@@ -6,6 +6,7 @@ import { hasAnswers } from "@/lib/personality";
 import Discovery from "./discovery";
 import { discoveryAccess } from "@/lib/discovery-access";
 import { formatPaymentAmount } from "@/lib/billing-config";
+import { isAdmin } from "@/lib/admin";
 
 export default async function DiscoverPage() {
   const userId = (await auth())?.user?.id;
@@ -17,5 +18,5 @@ export default async function DiscoverPage() {
   const billing = await discoveryAccess(userId);
   const candidates = await listCandidates(db, userId, billing.enabled ? { mode: billing.mode } : undefined) ?? [];
   async function logout() { "use server"; await signOut({ redirectTo: "/" }); }
-  return <Discovery alias={profile.alias} initial={candidates} logout={logout} billing={{ enabled: billing.enabled, credit: billing.allowed, price: formatPaymentAmount(billing.amount) }} />;
+  return <Discovery alias={profile.alias} initial={candidates} logout={logout} isAdmin={isAdmin(userId)} billing={{ enabled: billing.enabled, credit: billing.allowed, price: formatPaymentAmount(billing.amount) }} />;
 }

@@ -1,7 +1,11 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
+import { auth } from "@/auth";
 import { QUESTIONS } from "@/lib/personality";
 
-export default function Home() {
+export default async function Home() {
+  // Signed-in members have no use for the landing page: send them to the app.
+  if ((await auth())?.user?.id) redirect("/discover");
   const startHref = "/join";
   const startLabel = "Find my match";
 
