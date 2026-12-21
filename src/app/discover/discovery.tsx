@@ -44,7 +44,7 @@ export default function Discovery({ alias, initial, logout, billing, isAdmin = f
       if (response.status === 402) { router.push("/checkout"); return; }
       if (!response.ok) throw new Error(body.error || "Could not reveal an introduction.");
       setCandidates(body.candidates); setResults({});
-      if (!body.candidates.length) setNotice("No new introductions right now. Your unused payment is saved for when someone eligible joins.");
+      if (!body.candidates.length) setNotice("No new matches right now. Your intro was not used.");
       router.refresh();
     } catch (error) { setNotice(error instanceof Error ? error.message : "Could not connect. Please try again."); }
     finally { setRevealing(false); }
@@ -91,11 +91,11 @@ export default function Discovery({ alias, initial, logout, billing, isAdmin = f
     </article>;
     const working = busy?.candidateId === candidate.candidateId;
     return <article className={styles.card} aria-busy={working}>
-      <div className={styles.cardHead}><Avatar name={candidate.blindAlias} big={!hello} /><div className={styles.who}>{hello && <span className={styles.tag}>Said hello to you</span>}<strong>{candidate.blindAlias}</strong><span>{hello ? "Free to answer" : "Your new introduction"}</span></div></div>
+      <div className={styles.cardHead}><Avatar name={candidate.blindAlias} big={!hello} /><div className={styles.who}>{hello && <span className={styles.tag}>Likes you</span>}<strong>{candidate.blindAlias}</strong><span>{hello ? "Free to answer" : "New match"}</span></div></div>
       <p className={styles.desc}>{candidate.explanation}</p>
       {error?.candidateId === candidate.candidateId && <p className={styles.err} role="alert">{error.message}</p>}
       <div className={styles.actions}>
-        <button className={styles.ghost} type="button" disabled={!!busy} onClick={() => choose(candidate.candidateId, "pass")}>{working && busy?.decision === "pass" ? "Passing…" : hello ? "Not now" : "Pass"}</button>
+        <button className={styles.ghost} type="button" disabled={!!busy} onClick={() => choose(candidate.candidateId, "pass")}>{working && busy?.decision === "pass" ? "Skipping…" : hello ? "Skip" : "Skip"}</button>
         <button className={styles.cta} type="button" disabled={!!busy} onClick={() => choose(candidate.candidateId, "like")}>{working && busy?.decision === "like" ? "Sending…" : hello ? "Say hello back" : "Say hello"}</button>
       </div>
     </article>;
@@ -115,21 +115,21 @@ export default function Discovery({ alias, initial, logout, billing, isAdmin = f
       <section className={styles.hero} aria-label="Your introductions">
         <p className={styles.hi}>Hi, {alias}</p>
         {candidates.length > 0 ? <>
-          <h1>{hellos.length > 0 && revealed.length === 0 ? "Someone said hello." : "Meet your next match."}</h1>
-          <p className={styles.lede}>{hellos.length > 0 ? "Answer below. Replying to a hello is always free." : "Read about them below and say hello if you like."}</p>
+          <h1>{hellos.length > 0 && revealed.length === 0 ? "Someone likes you" : "Your match"}</h1>
+          <p className={styles.lede}>{hellos.length > 0 ? "Say hello back. It is free." : "Say hello if you like them."}</p>
         </> : !paid ? <>
-          <h1>No one new right now.</h1>
-          <p className={styles.lede}>When a good fit joins, they’ll show up here.</p>
+          <h1>No new matches</h1>
+          <p className={styles.lede}>Check back soon.</p>
         </> : canReveal ? <>
-          <h1>Ready to meet someone?</h1>
-          <p className={styles.lede}>Each intro shows you one new person. Refreshing never costs extra.</p>
+          <h1>Find your next match</h1>
+          <p className={styles.lede}>1 intro = 1 new person.{notice ? ` Buy ${billing.priorityMin} or more together for a better chance and Priority.` : ""}</p>
           {notice && <p className={styles.finding} role="status"><span className={styles.dots} aria-hidden="true"><i /><i /><i /></span>{notice}</p>}
           <div className={styles.heroActions}>
-            <button className={styles.cta} disabled={revealing} onClick={() => void reveal()}>{revealing ? "Finding someone…" : "Use 1 intro: show my next person"}</button>
+            <button className={styles.cta} disabled={revealing} onClick={() => void reveal()}>{revealing ? "Looking…" : notice ? "Check again" : "Find my match"}</button>
           </div>
         </> : <>
-          <h1>Meet someone new.</h1>
-          <p className={styles.lede}>You have no intros left. Buy some to meet new people. A match is not guaranteed.</p>
+          <h1>Get an intro</h1>
+          <p className={styles.lede}>1 intro = 1 new person. You have none left.</p>
           <div className={styles.heroActions}><Link className={styles.cta} href="/checkout">Buy intros</Link></div>
         </>}
         {candidates.length > 0 && notice && <p className={styles.finding} role="status">{notice}</p>}
@@ -146,35 +146,33 @@ export default function Discovery({ alias, initial, logout, billing, isAdmin = f
         <dl className={styles.facts}>
           <div><dt>Bought</dt><dd>{status.bought}</dd></div>
           <div><dt>Used</dt><dd>{status.used}</dd></div>
-          <div><dt>Chats open</dt><dd>{status.openChats}</dd></div>
-          <div><dt>Waiting for a reply</dt><dd>{status.waitingReplies}</dd></div>
+          <div><dt>Chats</dt><dd>{status.openChats}</dd></div>
+          <div><dt>Waiting</dt><dd>{status.waitingReplies}</dd></div>
         </dl>
         <div className={styles.money}>
-          <div><strong>{billing.price} = 1 intro</strong><span>1 intro shows you 1 new person.</span></div>
-          {billing.tiers.length > 1 && <div><strong>Buy more, pay less each</strong><span>{billing.tiers.map((tier) => tier.credits === 1 ? `1 intro ${tier.each}` : `${tier.credits}+ intros ${tier.each} each`).join(" · ")}</span></div>}
-          <div><strong>Next payment</strong><span>Nothing is due. You pay only when you choose to buy. No subscription, nothing renews.</span></div>
+          <div><strong>{billing.price} = 1 intro</strong><span>You only pay when you buy. No auto-pay.</span></div>
         </div>
         <p className={`${styles.prio} ${status.paidBought >= billing.priorityMin ? styles.prioOn : ""}`}>
           {status.paidBought >= billing.priorityMin
-            ? "Priority member: you are shown first to other people."
-            : `Buy ${billing.priorityMin - status.paidBought} more ${billing.priorityMin - status.paidBought === 1 ? "intro" : "intros"} to become a Priority member. Priority members are shown first to other people.`}
+            ? "You have Priority. People see you first."
+            : `Buy ${billing.priorityMin} or more intros together for a better chance and Priority. People see you first.`}
         </p>
       </section>}
 
       {!answered && <div className={styles.nudge}><span><strong>Get better matches.</strong> Answer a few quick questions and people who fit you show up first.</span><Link href="/join?edit=1">Answer now</Link></div>}
 
-      {hellos.length > 0 && <section className={styles.section}><h2>Said hello to you <span className={styles.count}>{hellos.length}</span></h2><div className={styles.cards}>{hellos.map((c) => <CandidateCard key={c.candidateId} candidate={c} hello />)}</div></section>}
-      {revealed.length > 0 && <section className={styles.section}><h2>Your new introduction</h2><div className={styles.cards}>{revealed.map((c) => <CandidateCard key={c.candidateId} candidate={c} hello={false} />)}</div></section>}
+      {hellos.length > 0 && <section className={styles.section}><h2>They like you <span className={styles.count}>{hellos.length}</span></h2><div className={styles.cards}>{hellos.map((c) => <CandidateCard key={c.candidateId} candidate={c} hello />)}</div></section>}
+      {revealed.length > 0 && <section className={styles.section}><h2>Your match</h2><div className={styles.cards}>{revealed.map((c) => <CandidateCard key={c.candidateId} candidate={c} hello={false} />)}</div></section>}
 
-      {candidates.length === 0 && paid && left > 0 && <div className={styles.note}>We’re looking for someone who fits you. Your intros stay saved until we find them.</div>}
-      {candidates.length === 0 && !paid && <div className={`${styles.card} ${styles.empty}`}><span className={styles.rings} aria-hidden="true"><i /><i /></span><h2>No introductions just yet.</h2><p>When a good fit joins, you’ll find them here.</p><Link className={styles.ghost} href="/join?edit=1">Review your preferences</Link></div>}
+      {candidates.length === 0 && paid && left > 0 && <div className={styles.note}>No match yet. Your intros are safe.</div>}
+      {candidates.length === 0 && !paid && <div className={`${styles.card} ${styles.empty}`}><span className={styles.rings} aria-hidden="true"><i /><i /></span><h2>No matches yet</h2><p>Check back soon.</p><Link className={styles.ghost} href="/join?edit=1">Review your preferences</Link></div>}
 
-      {status && status.items.length > 0 && <section className={styles.section}><h2>Your introductions</h2><ul className={styles.list}>{status.items.map((item, index) => <li className={styles.item} key={index}>
+      {status && status.items.length > 0 && <section className={styles.section}><h2>Your past matches</h2><ul className={styles.list}>{status.items.map((item, index) => <li className={styles.item} key={index}>
         <Avatar name={item.alias ?? "?"} /><div className={styles.who}><strong>{item.alias ?? "Member left"}</strong><span>{new Date(item.revealedAt).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}</span></div>
-        <span className={`${styles.chip} ${item.state === "chat" ? styles.chipChat : item.state === "waiting" ? styles.chipWait : ""}`}>{item.state === "chat" ? "Chat open" : item.state === "waiting" ? "Waiting for reply" : item.state === "passed" ? "You passed" : "Not decided"}</span>
+        <span className={`${styles.chip} ${item.state === "chat" ? styles.chipChat : item.state === "waiting" ? styles.chipWait : ""}`}>{item.state === "chat" ? "Chat open" : item.state === "waiting" ? "Waiting" : item.state === "passed" ? "Skipped" : "Not chosen"}</span>
       </li>)}</ul></section>}
 
-      {paid && <details className={styles.how}><summary>How it works</summary><ol><li>Use 1 intro to meet one person.</li><li>You see only their nickname. Say hello.</li><li>Both say hello? A private chat opens.</li><li>People who say hello to you are free to answer.</li></ol></details>}
+      {paid && <details className={styles.how}><summary>How it works</summary><ol><li>1 intro shows you 1 new person.</li><li>You see only a nickname. Say hello or skip.</li><li>They say hello too? You can chat.</li><li>If someone says hello to you first, replying is free.</li></ol></details>}
     </main>
   </div>;
 }

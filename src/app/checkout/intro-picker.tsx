@@ -33,10 +33,10 @@ export default function IntroPicker({ packs, credits, onChange, disabled = false
       <div className={styles.line}><span>{priced.credits} {priced.credits === 1 ? "intro" : "intros"} × {formatPaymentAmount(each)}</span><span>{formatPaymentAmount(priced.amount)}</span></div>
       {saved > 0 && <div className={styles.line}><span>Bulk saving</span><span>− {formatPaymentAmount(saved)}</span></div>}
       <div className={styles.total}><span>You pay today</span><strong>{formatPaymentAmount(priced.amount)}</strong></div>
-      <p className={styles.note}>One payment, nothing renews. 1 intro = 1 new person. Unused intros stay saved.</p>
+      <p className={styles.note}>1 intro = 1 new person. You pay once. No auto-pay. Unused intros stay.</p>
     </div>
     <p className={`${styles.priority} ${missing > 0 ? styles.priorityOff : ""}`}>
-      {missing > 0 ? `Add ${missing} more ${missing === 1 ? "intro" : "intros"} to become a Priority member. Priority members are shown first to other people.` : paidBought >= PRIORITY_MIN_INTROS ? "You are a Priority member. You are shown first to other people." : "With this purchase you become a Priority member and are shown first to other people."}
+      {missing > 0 ? `Buy ${missing} more for Priority. Better chance, people see you first.` : "You get Priority. Better chance, people see you first."}
     </p>
   </div>;
 }

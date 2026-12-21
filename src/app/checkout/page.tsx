@@ -35,10 +35,10 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
       <div className={styles.intro}>
         <p className={styles.kicker}>{testMode ? "TEST MODE · NO REAL CHARGE" : "BUY INTROS"}</p>
         <h1>{status && status.left > 0 ? "Buy more intros" : "Get your intros"}</h1>
-        <p>{price} = 1 intro = 1 new person to meet. Buy as many as you like.{access.packs.length > 1 ? " The more you buy, the less each one costs." : ""}</p>
+        <p>{price} = 1 intro = 1 new person. Buy as many as you like.{access.packs.length > 1 ? " The more you buy, the less each one costs." : ""}</p>
         {status && <p><strong>You have {status.left} {status.left === 1 ? "intro" : "intros"} left.</strong> Bought {status.bought}, used {status.used}.</p>}
       </div>
-      <p className={styles.helper}>A match is not guaranteed. Unused intros stay saved. No subscription.</p>
+      <p className={styles.helper}>No match guaranteed. Unused intros stay. No subscription.</p>
       {access.provider === "upi"
         ? <UpiCheckout paidBought={status?.paidBought ?? 0} configured={access.configured} testMode={testMode} packs={access.packs.map(pack => ({ ...pack, price: formatPaymentAmount(pack.amount) }))} />
         : access.provider === "flowfinance"
