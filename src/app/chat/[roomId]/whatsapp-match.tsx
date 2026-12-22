@@ -14,12 +14,25 @@ export default function WhatsAppMatch({ contact }: { contact: MatchContact }) {
     </form>
   </main>;
   const phone = contact.theirPhone!;
+  const lines = [
+    "Hi! We matched on Mystery Match 🙂",
+    "Hey! Any plans for the concert?",
+    "Hi, what are you up to right now?",
+    "Which day are you coming to Mood Indigo?",
+    "Which show are you most excited for?",
+    "Hey! Want to grab a coffee near the fest?",
+  ];
+  const link = (text: string) => `https://wa.me/91${phone}?text=${encodeURIComponent(text)}`;
+  const chip = { display: "block", padding: "12px 14px", border: "1px solid #cfd6d2", borderRadius: 8, background: "#fff", color: "#242423", textDecoration: "none" } as const;
   return <main style={wrap}>
     <h1 style={{ margin: 0 }}>It’s a match with {contact.alias}.</h1>
-    <p>Tap the button. WhatsApp opens with their number and a hello already typed. Just press send.</p>
-    <p style={{ fontSize: 28, margin: 0, letterSpacing: ".02em" }}>+91 {phone.slice(0, 5)} {phone.slice(5)}</p>
-    <a style={btn} href={`https://wa.me/91${phone}?text=${encodeURIComponent("Hi! We matched on Mystery Match 🙂 Are you at Mood Indigo?")}`} target="_blank" rel="noopener noreferrer">Say hi on WhatsApp</a>
-    <p style={{ fontSize: 14, color: "#5d625f" }}>Be kind. If someone makes you feel unsafe, <Link href="/support">tell us</Link>. Meet in a public place.</p>
+    <p style={{ margin: 0 }}>Pick a line. WhatsApp opens with their number and the line already typed. Just press send.</p>
+    <p style={{ fontSize: 26, margin: 0, letterSpacing: ".02em" }}>+91 {phone.slice(0, 5)} {phone.slice(5)}</p>
+    <div style={{ display: "grid", gap: 8 }}>
+      {lines.map((text) => <a key={text} style={chip} href={link(text)} target="_blank" rel="noopener noreferrer">{text}</a>)}
+    </div>
+    <a style={btn} href={`https://wa.me/91${phone}`} target="_blank" rel="noopener noreferrer">Open WhatsApp, I’ll write my own</a>
+    <p style={{ fontSize: 14, color: "#5d625f" }}>Be kind. Meet in a public place. If someone makes you feel unsafe, <Link href="/support">tell us</Link>.</p>
     <Link href="/discover">Back to Discover</Link>
   </main>;
 }
