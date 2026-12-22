@@ -24,11 +24,11 @@ export function parsePacks(value: string | undefined): Pack[] {
 export const STARTER_CREDITS = 5;
 export type Buyer = { gender?: string | null; bought?: boolean };
 /**
- * First purchase: a starter pack of 5 intros, ₹200 (women ₹50). After that, extra intros are
- * ₹20 each. Env: DISCOVERY_STARTER_PAISE (20000), DISCOVERY_STARTER_WOMEN_PAISE (5000).
+ * First purchase: a starter pack of 5 intros, ₹50 for everyone. After that, extra intros are
+ * ₹20 each. Env: DISCOVERY_STARTER_PAISE (5000), DISCOVERY_STARTER_WOMEN_PAISE (5000).
  */
 export function starterPack(env: Record<string, string | undefined> = process.env, gender?: string | null): Pack {
-  const raw = gender === "woman" ? env.DISCOVERY_STARTER_WOMEN_PAISE?.trim() || "5000" : env.DISCOVERY_STARTER_PAISE?.trim() || "20000";
+  const raw = gender === "woman" ? env.DISCOVERY_STARTER_WOMEN_PAISE?.trim() || "5000" : env.DISCOVERY_STARTER_PAISE?.trim() || "5000";
   const amount = Number(raw);
   if (!/^\d+$/.test(raw) || !Number.isSafeInteger(amount) || amount < 100 || amount > 10000000) throw new BillingError("Payment pricing is not configured. Please contact support.", 503);
   return { credits: STARTER_CREDITS, amount, fixed: true };

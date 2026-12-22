@@ -68,10 +68,10 @@ function post(path: string, body: unknown, headers: Record<string, string> = {},
   return new Request(`${origin}${path}`, { method: "POST", headers: { host: "pay.example.test", origin, "content-type": "application/json", ...headers }, body: raw ?? JSON.stringify(body) });
 }
 
-test("first purchase is the 5-intro starter pack: ₹200, women ₹50; later intros are ₹20 each", async () => {
+test("first purchase is the 5-intro starter pack: ₹50 for all; later intros are ₹20 each", async () => {
   const man = fixture();
   await man.handlers.createOrder(post("/api/payments/upi/create", { credits: 1, amount: 1 }));
-  assert.deepEqual(man.calls.started, [{ credits: 5, amount: 20000, fixed: true }]);
+  assert.deepEqual(man.calls.started, [{ credits: 5, amount: 5000, fixed: true }]);
   const woman = fixture({ gender: "woman" });
   await woman.handlers.createOrder(post("/api/payments/upi/create", { credits: 9 }));
   assert.deepEqual(woman.calls.started, [{ credits: 5, amount: 5000, fixed: true }]);
