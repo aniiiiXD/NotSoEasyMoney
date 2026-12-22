@@ -99,3 +99,11 @@
 .prio { margin: 0; padding: 12px 14px; border-radius: 12px; background: #f6f1e6; color: #7a6a3a; font-size: 14px; line-height: 1.5; }
 .prioOn { background: #e5ede8; color: var(--brand); font-weight: 650; }
 @media (max-width: 520px) { .facts { grid-template-columns: repeat(2, 1fr); } .walletBig { font-size: 44px; } }
+
+/* Small phones: show every tab, wrapping to a second row instead of scrolling sideways. */
+@media (max-width: 520px) {
+  .nav { flex-wrap: wrap; overflow-x: visible; row-gap: 6px; }
+  .pill { padding: 7px 11px; font-size: 13px; }
+  .spacer { flex-basis: 100%; height: 0; }
+  .badge { padding: 6px 12px; }
+}
