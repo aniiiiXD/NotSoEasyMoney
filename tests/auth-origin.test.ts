@@ -67,7 +67,7 @@ test("loopback OAuth uses the browser origin and preserves its state and PKCE co
     const redirect = new URL(location);
     assert.equal(redirect.origin, "https://accounts.google.com");
     assert.equal(redirect.searchParams.get("redirect_uri"), `${origin}/api/auth/callback/google`);
-    assert.equal(redirect.searchParams.get("scope"), "openid profile");
+    assert.equal(redirect.searchParams.get("scope"), "openid profile email");
 
     const stateCookie = cookie(response, localAuthCookies.state.name);
     assert.match(stateCookie.header, /(?:^|;)\s*HttpOnly(?:;|$)/i);

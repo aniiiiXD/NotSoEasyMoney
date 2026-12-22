@@ -26,12 +26,12 @@ test("Google sign-in uses a stable subject without storing profile data", async 
   assert.equal(missingSubject, null);
 });
 
-test("Google provider requests only the basic profile scope and checks all OAuth protections", () => {
+test("Google provider requests only profile and email scopes, keeps only the email, and checks all OAuth protections", () => {
   const provider = googleProvider("disposable-client-id", "disposable-client-secret");
-  assert.equal(provider.options?.authorization?.params?.scope, "openid profile");
+  assert.equal(provider.options?.authorization?.params?.scope, "openid profile email");
   assert.deepEqual(provider.options?.checks, ["pkce", "state", "nonce"]);
   assert.deepEqual(provider.options?.profile?.({ sub: "abc", aud: "test", azp: "test", iss: "test", iat: 1, exp: 2, given_name: "Private", name: "Private", email: "private@example.com", email_verified: true, picture: "https://example.test/pic" }, {}),
-    { id: "abc", name: null, email: null, image: null });
+    { id: "abc", name: null, email: "private@example.com", image: null });
 });
 
 test("sign-in errors are helpful without reflecting untrusted values", () => {

@@ -30,13 +30,15 @@ export function googleProvider(clientId: string, clientSecret: string) {
   return Google({
     clientId,
     clientSecret,
-    authorization: { params: { scope: "openid profile" } },
+    authorization: { params: { scope: "openid profile email" } },
     checks: ["pkce", "state", "nonce"],
     profile(profile) {
       if (typeof profile.sub !== "string" || !profile.sub) {
         throw new Error("Google did not provide a subject");
       }
-      return { id: profile.sub, name: null, email: null, image: null };
+      // The email is kept only to send match and like notices; it never reaches the session or other members.
+      const email = typeof profile.email === "string" && profile.email.trim() ? profile.email.trim() : null;
+      return { id: profile.sub, name: null, email, image: null };
     },
   });
 }

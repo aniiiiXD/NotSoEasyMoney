@@ -44,6 +44,11 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         : user.id;
       if (userId) {
         try { await recordEvent(userId, "signed_in"); } catch { /* Analytics is optional. */ }
+        // Keep the Google email so we can send match and like notices. Best effort: never blocks sign-in.
+        const email = account?.provider === "google" ? user.email?.trim().toLowerCase() : undefined;
+        if (email && email.length <= 254) {
+          try { await getDb().query("UPDATE app_users SET email = $2 WHERE user_id = $1 AND email IS DISTINCT FROM $2", [userId, email]); } catch { /* Not worth failing a sign-in. */ }
+        }
       }
     },
   },
