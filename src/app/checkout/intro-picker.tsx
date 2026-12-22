@@ -8,6 +8,14 @@ export default function IntroPicker({ packs, credits, onChange, disabled = false
   packs: Pack[]; credits: number; onChange: (credits: number) => void; disabled?: boolean; paidBought?: number;
 }) {
   const priced = priceFor(packs, credits) ?? priceFor(packs, 1)!;
+  if (packs[0].fixed) return <div className={styles.box}>
+    <div className={styles.sum} aria-live="polite">
+      <div className={styles.line}><span>Starter pack · {packs[0].credits} intros</span><span>{formatPaymentAmount(packs[0].amount)}</span></div>
+      <div className={styles.total}><span>You pay today</span><strong>{formatPaymentAmount(packs[0].amount)}</strong></div>
+      <p className={styles.note}>1 intro = 1 new person. You pay once. No auto-pay. Unused intros stay.</p>
+    </div>
+    <p className={styles.priority}>You also get Priority. Better chance, people see you first.</p>
+  </div>;
   const one = priceFor(packs, 1)!;
   const each = Math.round(priced.amount / priced.credits);
   const saved = one.amount * priced.credits - priced.amount;

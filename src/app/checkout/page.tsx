@@ -26,6 +26,7 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
   const price = formatPaymentAmount(access.amount);
   const testMode = access.mode === "test";
   const status = access.enabled ? await introStatus(userId, access.mode) : null;
+  const starter = access.packs[0]?.fixed === true;
   return <main className={styles.page}>
     <header className={styles.header}><div className={styles.headerTop}>
       <Link className={styles.wordmark} href="/">Mystery Match</Link>
@@ -35,8 +36,8 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
       <div className={styles.intro}>
         <p className={styles.kicker}>{testMode ? "TEST MODE · NO REAL CHARGE" : "BUY INTROS"}</p>
         <h1>{status && status.left > 0 ? "Buy more intros" : "Get your intros"}</h1>
-        <p>{price} = 1 intro = 1 new person. Buy as many as you like.{access.packs.length > 1 ? " The more you buy, the less each one costs." : ""}</p>
-        {status && <p><strong>You have {status.left} {status.left === 1 ? "intro" : "intros"} left.</strong> Bought {status.bought}, used {status.used}.</p>}
+        <p>{starter ? `Start with ${access.packs[0].credits} intros for ${price}. 1 intro = 1 new person. After that, each new intro is ${formatPaymentAmount(access.perIntro)}.` : `${formatPaymentAmount(access.perIntro)} = 1 intro = 1 new person. Buy as many as you like.`}</p>
+        {status && !starter && <p><strong>You have {status.left} {status.left === 1 ? "intro" : "intros"} left.</strong> Bought {status.bought}, used {status.used}.</p>}
       </div>
       <p className={styles.helper}>No match guaranteed. Unused intros stay. No subscription.</p>
       {access.provider === "upi"

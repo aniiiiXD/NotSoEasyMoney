@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import Razorpay from "razorpay";
-import { billingSettings, BillingError, priceFor } from "./billing-config.ts";
+import { buyerOf } from "./member-gender.ts";
+import { type Buyer, billingSettings, BillingError, priceFor } from "./billing-config.ts";
 import { createPaymentStore, type GatewayOrder, type GatewayPayment, type PaymentStore, type StoredOrder } from "./payment-store.ts";
 import { isSameOrigin, readBytesWithLimit, readJsonWithLimit, RequestBodyTooLarge } from "./request.ts";
 import { preparePaymentCheckout } from "./payment-webhook.ts";
@@ -65,12 +66,14 @@ export function createPaymentHandlers(dependencies: {
   getConfig?: () => Config;
   getGateway?: (config: Config) => PaymentGateway;
   getSettings?: typeof billingSettings;
+  getBuyer?: (userId: string) => Promise<Buyer>;
   getUserId?: (request: Request) => Promise<string | null>;
   store?: PaymentStore;
   prepareCheckout?: (credentials: Config) => Promise<void>;
 } = {}) {
   const config = dependencies.getConfig ?? getPaymentConfig;
   const settings = dependencies.getSettings ?? billingSettings;
+  const buyerFor = dependencies.getBuyer ?? buyerOf;
   const gateway = dependencies.getGateway ?? ((credentials: Config): PaymentGateway => new Razorpay({ key_id: credentials.keyId, key_secret: credentials.keySecret }));
   const store = dependencies.store ?? createPaymentStore();
   const user = dependencies.getUserId ?? (async () => null);
@@ -156,8 +159,9 @@ export function createPaymentHandlers(dependencies: {
       try {
         const userId = await signedIn(request);
         const body = await readBody(request);
-        const item = settings();
-        if (!item.enabled || item.provider !== "razorpay" && item.provider !== "flowfinance") throw new BillingError("Paid introductions are not enabled.", 403);
+        const base = settings();
+        if (!base.enabled || base.provider !== "razorpay" && base.provider !== "flowfinance") throw new BillingError("Paid introductions are not enabled.", 403);
+        const item = base.provider === "flowfinance" ? settings(process.env, await buyerFor(userId)) : base;
         if (item.provider === "flowfinance") {
           const requestedCredits = typeof body.credits === "number" && Number.isInteger(body.credits) && body.credits >= 1 ? body.credits : 1;
           const pack = priceFor(item.packs, requestedCredits);

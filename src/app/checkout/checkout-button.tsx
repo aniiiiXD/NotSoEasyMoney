@@ -15,7 +15,7 @@ type RazorpayOptions = {
 };
 type RazorpayInstance = { open: () => void; on: (event: "payment.failed", handler: (response: { error?: { description?: string } }) => void) => void };
 declare global { interface Window { Razorpay?: new (options: RazorpayOptions) => RazorpayInstance } }
-type Pack = { credits: number; amount: number; price: string };
+type Pack = { credits: number; amount: number; price: string; fixed?: boolean };
 
 export default function CheckoutButton({ configured, testMode, amount, price, packs, paidBought = 0 }: {
   configured: boolean; testMode: boolean; amount: number; price: string; packs?: Pack[]; paidBought?: number;

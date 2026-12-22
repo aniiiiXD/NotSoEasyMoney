@@ -1,7 +1,8 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import type { Pool } from "pg";
 import QRCode from "qrcode";
-import { billingSettings, BillingError, priceFor, type PaymentMode } from "./billing-config.ts";
+import { buyerOf } from "./member-gender.ts";
+import { type Buyer, billingSettings, BillingError, priceFor, type PaymentMode } from "./billing-config.ts";
 import { getDb, withTransaction } from "./db.ts";
 import { createPaymentStore, type PaymentStore, type StoredOrder } from "./payment-store.ts";
 import { isSameOrigin, readBytesWithLimit, readJsonWithLimit, RequestBodyTooLarge } from "./request.ts";
@@ -177,12 +178,14 @@ function sameSecret(expected: string, given: string | null): boolean {
 export function createUpiHandlers(dependencies: {
   getConfig?: () => UpiConfig;
   getSettings?: typeof billingSettings;
+  getBuyer?: (userId: string) => Promise<Buyer>;
   getUserId?: (request: Request) => Promise<string | null>;
   repo?: UpiRepo;
   renderQr?: (link: string) => Promise<string>;
 } = {}) {
   const config = dependencies.getConfig ?? getUpiConfig;
   const settings = dependencies.getSettings ?? billingSettings;
+  const buyerFor = dependencies.getBuyer ?? buyerOf;
   const repo = dependencies.repo ?? createUpiRepo();
   const user = dependencies.getUserId ?? (async () => null);
   const renderQr = dependencies.renderQr ?? ((link: string) => QRCode.toDataURL(link, { margin: 1, width: 320 }));
@@ -212,8 +215,9 @@ export function createUpiHandlers(dependencies: {
         const userId = await signedIn(request);
         const input = await body(request);
         const item = active();
+        const priced = settings(process.env, await buyerFor(userId));
         const cfg = config();
-        const pack = priceFor(item.packs, Number(input.credits));
+        const pack = priceFor(priced.packs, Number(input.credits));
         if (!pack) throw new BillingError("Choose between 1 and 50 intros.", 400);
         const waiting = await repo.awaitingOrder(userId);
         if (waiting) return json({ pending: true, order_id: waiting.order_id });

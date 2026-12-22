@@ -31,11 +31,11 @@ test("packs are parsed, sorted and validated", () => {
 
 test("UPI provider settings need a valid UPI ID and a long shared secret", () => {
   const ok = billingSettings(env);
-  assert.deepEqual([ok.provider, ok.configured, ok.mode, ok.packs.length], ["upi", true, "test", 3]);
+  assert.deepEqual([ok.provider, ok.configured, ok.mode, ok.packs.length], ["upi", true, "test", 1]);
   assert.equal(billingSettings({ ...env, UPI_VPA: "not a vpa" }).configured, false);
   assert.equal(billingSettings({ ...env, UPI_WEBHOOK_SECRET: "short" }).configured, false);
   assert.equal(billingSettings({ ...env, UPI_ENV: "live" }).mode, "live");
-  assert.throws(() => billingSettings({ ...env, UPI_PACKS: "garbage" }));
+  assert.throws(() => billingSettings({ ...env, DISCOVERY_STARTER_PAISE: "garbage" }));
 });
 
 test("the UPI link carries the exact amount and the order as the note", () => {
@@ -46,7 +46,7 @@ test("the UPI link carries the exact amount and the order as the note", () => {
 function order(patch: Partial<StoredOrder> = {}): StoredOrder {
   return { order_id: "up0123456789abcdef012345", user_id: "google:owner", key_id: "upi", mode: "test", amount: 8000, currency: "INR", status: "created", payment_id: null, amount_refunded: 0, provider: "upi", credits: 5, ...patch };
 }
-function fixture(options: { access?: boolean; awaiting?: StoredOrder | null; submit?: string; credit?: string; settings?: Record<string, string>; userId?: string | null } = {}) {
+function fixture(options: { access?: boolean; awaiting?: StoredOrder | null; submit?: string; credit?: string; settings?: Record<string, string>; userId?: string | null; gender?: string; bought?: boolean } = {}) {
   const calls = { started: [] as unknown[], submitted: [] as unknown[], credits: [] as unknown[] };
   const repo: UpiRepo = {
     async hasAccess() { return options.access ?? false; },
@@ -57,7 +57,8 @@ function fixture(options: { access?: boolean; awaiting?: StoredOrder | null; sub
     async status() { return "authorized"; },
   };
   const handlers = createUpiHandlers({
-    repo, getConfig: () => config, getSettings: () => billingSettings({ ...env, ...options.settings }),
+    repo, getConfig: () => config, getSettings: (_e, buyer) => billingSettings({ ...env, ...options.settings }, buyer),
+    getBuyer: async () => ({ gender: options.gender ?? "man", bought: options.bought === true }),
     getUserId: async () => (options.userId === undefined ? "google:owner" : options.userId), renderQr: async () => "data:image/png;base64,QR",
   });
   return { handlers, calls };
@@ -67,21 +68,33 @@ function post(path: string, body: unknown, headers: Record<string, string> = {},
   return new Request(`${origin}${path}`, { method: "POST", headers: { host: "pay.example.test", origin, "content-type": "application/json", ...headers }, body: raw ?? JSON.stringify(body) });
 }
 
+test("first purchase is the 5-intro starter pack: ₹200, women ₹50; later intros are ₹20 each", async () => {
+  const man = fixture();
+  await man.handlers.createOrder(post("/api/payments/upi/create", { credits: 1, amount: 1 }));
+  assert.deepEqual(man.calls.started, [{ credits: 5, amount: 20000, fixed: true }]);
+  const woman = fixture({ gender: "woman" });
+  await woman.handlers.createOrder(post("/api/payments/upi/create", { credits: 9 }));
+  assert.deepEqual(woman.calls.started, [{ credits: 5, amount: 5000, fixed: true }]);
+  const again = fixture({ bought: true });
+  await again.handlers.createOrder(post("/api/payments/upi/create", { credits: 3 }));
+  assert.deepEqual(again.calls.started, [{ credits: 3, amount: 6000 }]);
+});
+
 test("choosing a pack prices it on the server and returns a QR for that exact amount", async () => {
-  const { handlers, calls } = fixture();
+  const { handlers, calls } = fixture({ bought: true });
   const response = await handlers.createOrder(post("/api/payments/upi/create", { credits: 5, amount: 1 }));
   assert.equal(response.status, 200);
   const data = await response.json() as Record<string, unknown>;
-  assert.deepEqual(calls.started, [{ credits: 5, amount: 8000 }]);
-  assert.equal(data.amount, 8000);
+  assert.deepEqual(calls.started, [{ credits: 5, amount: 10000 }]);
+  assert.equal(data.amount, 10000);
   assert.equal(data.vpa, "shop@okbank");
-  assert.match(String(data.upi_link), /am=80\.00/);
+  assert.match(String(data.upi_link), /am=100\.00/);
   assert.equal(JSON.stringify(data).includes(config.secret), false);
 });
 
 test("only configured packs can be bought, and only while UPI is the active provider", async () => {
-  const { handlers } = fixture();
-  assert.equal((await handlers.createOrder(post("/p", { credits: 7 }))).status, 400);
+  const { handlers } = fixture({ bought: true });
+  assert.equal((await handlers.createOrder(post("/p", { credits: 51 }))).status, 400);
   assert.equal((await handlers.createOrder(post("/p", { credits: 5 }, { origin: "https://evil.test" }))).status, 403);
   assert.equal((await fixture({ userId: null }).handlers.createOrder(post("/p", { credits: 5 }))).status, 401);
   assert.equal((await fixture({ settings: { PAYMENT_PROVIDER: "payu" } }).handlers.createOrder(post("/p", { credits: 5 }))).status, 403);
@@ -89,10 +102,7 @@ test("only configured packs can be bought, and only while UPI is the active prov
   assert.equal((await fixture({ settings: { UPI_VPA: "" } }).handlers.createOrder(post("/p", { credits: 5 }))).status, 503);
 });
 
-test("members who already have credits, or are awaiting confirmation, never start a second payment", async () => {
-  const paid = fixture({ access: true });
-  assert.deepEqual(await (await paid.handlers.createOrder(post("/p", { credits: 5 }))).json(), { already_paid: true });
-  assert.equal(paid.calls.started.length, 0);
+test("members who are awaiting confirmation never start a second payment", async () => {
   const waiting = fixture({ awaiting: order({ status: "authorized" }) });
   assert.deepEqual(await (await waiting.handlers.createOrder(post("/p", { credits: 5 }))).json(), { pending: true, order_id: "up0123456789abcdef012345" });
   assert.equal(waiting.calls.started.length, 0);

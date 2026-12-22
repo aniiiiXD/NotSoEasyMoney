@@ -6,7 +6,7 @@ import styles from "../app.module.css";
 import IntroPicker from "./intro-picker";
 import { priceFor } from "@/lib/billing-config";
 
-type Pack = { credits: number; amount: number; price: string };
+type Pack = { credits: number; amount: number; price: string; fixed?: boolean };
 type Started = { hold_minutes: number; order_id: string; credits: number; amount: number; vpa: string; payee: string; upi_link: string; qr: string };
 
 export default function UpiCheckout({ configured, testMode, packs, paidBought = 0 }: { configured: boolean; testMode: boolean; packs: Pack[]; paidBought?: number }) {

@@ -36,5 +36,5 @@ export default async function DiscoverPage() {
   const whatsapp = eventOn && event?.attending === true;
   const banner = <>{event && <EventCard state={event} />}<PushPrompt /></>;
   const matches = whatsapp ? (await listRooms(userId)).filter((room) => !room.closed).map((room) => ({ id: room.id, alias: room.alias })) : [];
-  return <Discovery whatsapp={whatsapp} banner={banner} matches={matches} alias={profile.alias} initial={candidates} logout={logout} isAdmin={isAdmin(userId)} introsLeft={introsLeft} answered={answered} status={status} billing={{ enabled: billing.enabled, credit: billing.allowed, price: formatPaymentAmount(billing.amount), tiers: billing.packs.map((pack) => ({ credits: pack.credits, each: formatPaymentAmount(Math.round(pack.amount / pack.credits)) })), priorityMin: PRIORITY_MIN_INTROS }} />;
+  return <Discovery whatsapp={whatsapp} banner={banner} matches={matches} alias={profile.alias} initial={candidates} logout={logout} isAdmin={isAdmin(userId)} introsLeft={introsLeft} answered={answered} status={status} billing={{ enabled: billing.enabled, credit: billing.allowed, price: formatPaymentAmount(billing.perIntro), tiers: billing.packs.map((pack) => ({ credits: pack.credits, each: formatPaymentAmount(Math.round(pack.amount / pack.credits)) })), priorityMin: PRIORITY_MIN_INTROS }} />;
 }

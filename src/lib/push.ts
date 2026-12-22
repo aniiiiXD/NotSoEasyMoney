@@ -1,5 +1,5 @@
 import * as webpush from "web-push";
-import { getDb } from "@/lib/db";
+import { getDb } from "./db.ts";
 
 let ready: boolean | null = null;
 function configure(): boolean {

@@ -1,5 +1,5 @@
-import { notifyUser } from "@/lib/push";
-import { normalizePhone } from "@/lib/phone";
+import { notifyUser } from "./push.ts";
+import { normalizePhone } from "./phone.ts";
 import { randomUUID } from "node:crypto";
 import { Buffer } from "node:buffer";
 import type { Pool, PoolClient } from "pg";
