@@ -21,7 +21,7 @@ export type AdminStats = {
 };
 export type AdminUser = {
   user_id: string; alias: string | null; age: number | null; gender: string | null; seeking: string | null; active: number | null; finished: boolean | null;
-  joined: string; intros_left: number; likes_given: number; rooms: number; reports_against: number;
+  phone: string | null; joined: string; intros_left: number; likes_given: number; rooms: number; reports_against: number;
 };
 export type AdminRoom = { id: string; active: number; created_at: string; a_id: string; a_alias: string; b_id: string; b_alias: string; messages: number; last_message_at: string | null };
 export type Suggestion = { user_id: string; alias: string; age: number; gender: string; score: number; decision: string | null; roomed: boolean };
@@ -61,14 +61,14 @@ export function createAdminRepo(database: () => Pool = getDb) {
     async listUsers(search: string, limit = 100): Promise<AdminUser[]> {
       const q = `%${search.trim().replace(/[\\%_]/g, "\\$&")}%`;
       return (await database().query<AdminUser>(`
-        SELECT u.user_id, p.alias, p.age, p.gender, p.seeking, p.active, (p.answers ~ ':[1-5]') AS finished, u.created_at::text AS joined,
+        SELECT u.user_id, p.alias, p.age, p.gender, p.seeking, p.active, (p.answers ~ ':[1-5]') AS finished, u.created_at::text AS joined, u.phone,
           GREATEST(0, coalesce((SELECT sum(o.credits) FROM payment_orders o WHERE o.user_id = u.user_id AND o.status = 'paid'), 0)
             - (SELECT count(*) FROM paid_introductions i WHERE i.viewer_id = u.user_id))::int AS intros_left,
           (SELECT count(*) FROM decisions d WHERE d.actor_id = u.user_id AND d.decision = 'like')::int AS likes_given,
           (SELECT count(*) FROM rooms r WHERE r.user_a = u.user_id OR r.user_b = u.user_id)::int AS rooms,
           (SELECT count(*) FROM safety_reports s WHERE s.reported_id = u.user_id)::int AS reports_against
         FROM app_users u LEFT JOIN profiles p ON p.user_id = u.user_id
-        WHERE $1 = '%%' OR p.alias ILIKE $1 OR u.user_id ILIKE $1
+        WHERE $1 = '%%' OR p.alias ILIKE $1 OR u.user_id ILIKE $1 OR u.phone ILIKE $1
         ORDER BY u.created_at DESC LIMIT $2`, [q, limit])).rows;
     },
 

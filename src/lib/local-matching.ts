@@ -1,3 +1,4 @@
+import { normalizePhone } from "@/lib/phone";
 import { randomUUID } from "node:crypto";
 import { Buffer } from "node:buffer";
 import type { Pool, PoolClient } from "pg";
@@ -131,6 +132,8 @@ export async function saveBasics(db: Pool, userId: string, value: unknown): Prom
   // First screen only (nickname, age, gender): keep the member now, ask who they want to meet next.
   if ((value as { stage?: unknown } | null)?.stage === "about") {
     const about = parseProfileInput({ ...(value as Record<string, unknown>), seeking: ["woman"], minAge: 18, maxAge: 99, answers: emptyAnswers(), analyticsConsent: false }, { basicsOnly: true });
+    const phone = normalizePhone((value as { phone?: unknown }).phone);
+    if (!phone) throw new TypeError("Enter a valid 10-digit mobile number.");
     return withTransaction(db, async (client) => {
       if (isManagedUserId(userId)) {
         if (!(await client.query("SELECT user_id FROM app_users WHERE user_id = $1 FOR UPDATE", [userId])).rowCount) throw new Error("Account unavailable");
@@ -143,6 +146,7 @@ export async function saveBasics(db: Pool, userId: string, value: unknown): Prom
         ON CONFLICT (user_id) DO NOTHING RETURNING user_id`,
         [userId, about.alias, about.age, about.gender, JSON.stringify(about.answers), JSON.stringify(normalizeAnswers(about.answers)), QUESTIONNAIRE_VERSION]);
       if (inserted.rowCount !== 1) await client.query("UPDATE profiles SET alias=$2, age=$3, gender=$4, updated_at=$5 WHERE user_id=$1", [userId, about.alias, about.age, about.gender, new Date().toISOString()]);
+      await client.query("UPDATE app_users SET phone = $2 WHERE user_id = $1", [userId, phone]);
       await client.query("DELETE FROM candidate_tokens WHERE viewer_id = $1 OR target_id = $1", [userId]);
       return { created: inserted.rowCount === 1 };
     });
