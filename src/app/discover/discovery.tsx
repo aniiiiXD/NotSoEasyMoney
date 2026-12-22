@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import type { IntroStatus } from "@/lib/credits";
 import type { Candidate } from "@/lib/matching";
@@ -16,7 +16,7 @@ function Avatar({ name, big = false }: { name: string; big?: boolean }) {
 type ChoiceResult = { status: "matched" | "pending"; roomId?: string };
 type PendingChoice = { candidateId: string; decision: "like" | "pass" };
 
-export default function Discovery({ alias, initial, logout, billing, isAdmin = false, introsLeft = 0, answered = true, status = null }: { alias: string; initial: Candidate[]; logout: () => Promise<void>; isAdmin?: boolean; introsLeft?: number; answered?: boolean; status?: IntroStatus | null; billing: { enabled: boolean; credit: boolean; price: string; tiers: { credits: number; each: string }[]; priorityMin: number } }) {
+export default function Discovery({ whatsapp = false, banner = null, alias, initial, logout, billing, isAdmin = false, introsLeft = 0, answered = true, status = null }: { whatsapp?: boolean; banner?: ReactNode; alias: string; initial: Candidate[]; logout: () => Promise<void>; isAdmin?: boolean; introsLeft?: number; answered?: boolean; status?: IntroStatus | null; billing: { enabled: boolean; credit: boolean; price: string; tiers: { credits: number; each: string }[]; priorityMin: number } }) {
   const router = useRouter();
   const [revealing, setRevealing] = useState(false);
   const [candidates, setCandidates] = useState(initial);
@@ -82,11 +82,11 @@ export default function Discovery({ alias, initial, logout, billing, isAdmin = f
     const result = results[candidate.candidateId];
     if (result) return <article className={`${styles.card} ${styles.mutual}`} id={`result-${candidate.candidateId}`} tabIndex={-1} role="status">
       <div className={styles.cardHead}><Avatar name={candidate.blindAlias} /><div className={styles.who}><strong>{candidate.blindAlias}</strong><span>{result.status === "matched" ? "It’s mutual" : "Hello sent"}</span></div></div>
-      <h3>{result.status === "matched" ? "Your chat is ready." : "You said hello."}</h3>
-      <p className={styles.desc}>{result.status === "matched" ? `You and ${candidate.blindAlias} can start talking now.` : "If they say hello back, a private chat opens."}</p>
+      <h3>{result.status === "matched" ? (whatsapp ? "It’s a match." : "Your chat is ready.") : "You said hello."}</h3>
+      <p className={styles.desc}>{result.status === "matched" ? (whatsapp ? `You and ${candidate.blindAlias} both said hello. Get their WhatsApp number.` : `You and ${candidate.blindAlias} can start talking now.`) : (whatsapp ? "If they say hello back, you both get each other’s WhatsApp number." : "If they say hello back, a private chat opens.")}</p>
       <div className={styles.actions}>
         <button className={styles.ghost} type="button" onClick={() => dismiss(candidate.candidateId)}>Keep browsing</button>
-        {result.status === "matched" ? <Link className={styles.cta} href={result.roomId ? `/chat/${encodeURIComponent(result.roomId)}` : "/chat"}>Open chat</Link> : <span />}
+        {result.status === "matched" ? <Link className={styles.cta} href={result.roomId ? `/chat/${encodeURIComponent(result.roomId)}` : "/chat"}>{whatsapp ? "Get WhatsApp number" : "Open chat"}</Link> : <span />}
       </div>
     </article>;
     const working = busy?.candidateId === candidate.candidateId;
@@ -112,6 +112,7 @@ export default function Discovery({ alias, initial, logout, billing, isAdmin = f
     </div></header>
 
     <main className={styles.main}>
+      {banner}
       <section className={styles.hero} aria-label="Your introductions">
         <p className={styles.hi}>Hi, {alias}</p>
         {candidates.length > 0 ? <>
@@ -169,10 +170,10 @@ export default function Discovery({ alias, initial, logout, billing, isAdmin = f
 
       {status && status.items.length > 0 && <section className={styles.section}><h2>Your past matches</h2><ul className={styles.list}>{status.items.map((item, index) => <li className={styles.item} key={index}>
         <Avatar name={item.alias ?? "?"} /><div className={styles.who}><strong>{item.alias ?? "Member left"}</strong><span>{new Date(item.revealedAt).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}</span></div>
-        <span className={`${styles.chip} ${item.state === "chat" ? styles.chipChat : item.state === "waiting" ? styles.chipWait : ""}`}>{item.state === "chat" ? "Chat open" : item.state === "waiting" ? "Waiting" : item.state === "passed" ? "Skipped" : "Not chosen"}</span>
+        <span className={`${styles.chip} ${item.state === "chat" ? styles.chipChat : item.state === "waiting" ? styles.chipWait : ""}`}>{item.state === "chat" ? (whatsapp ? "Number ready" : "Chat open") : item.state === "waiting" ? "Waiting" : item.state === "passed" ? "Skipped" : "Not chosen"}</span>
       </li>)}</ul></section>}
 
-      {paid && <details className={styles.how}><summary>How it works</summary><ol><li>1 intro shows you 1 new person.</li><li>You see only a nickname. Say hello or skip.</li><li>They say hello too? You can chat.</li><li>If someone says hello to you first, replying is free.</li></ol></details>}
+      {paid && <details className={styles.how}><summary>How it works</summary><ol><li>1 intro shows you 1 new person.</li><li>You see only a nickname. Say hello or skip.</li><li>{whatsapp ? "They say hello too? You both get each other’s WhatsApp number." : "They say hello too? You can chat."}</li><li>If someone says hello to you first, replying is free.</li></ol></details>}
     </main>
   </div>;
 }

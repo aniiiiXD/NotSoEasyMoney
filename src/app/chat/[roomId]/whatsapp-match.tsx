@@ -1,0 +1,25 @@
+import Link from "next/link";
+import { savePhone } from "@/lib/event-actions";
+import type { MatchContact } from "@/lib/event";
+
+export default function WhatsAppMatch({ contact }: { contact: MatchContact }) {
+  const wrap = { maxWidth: 520, margin: "40px auto", padding: "0 20px", display: "grid", gap: 14, color: "#242423" } as const;
+  const btn = { display: "inline-block", minHeight: 44, padding: "12px 18px", borderRadius: 6, background: "#2f5d50", color: "#fff", font: "inherit", fontWeight: 600, textDecoration: "none", border: 0, cursor: "pointer" } as const;
+  if (!contact.myPhone) return <main style={wrap}>
+    <h1 style={{ margin: 0 }}>It’s a match with {contact.alias}.</h1>
+    <p>Add your WhatsApp number to get theirs. They will get yours too.</p>
+    <form action={savePhone} style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+      <input name="phone" type="tel" inputMode="numeric" required maxLength={16} pattern="\+?(91)?[6-9][0-9]{9}" placeholder="10-digit number" autoComplete="tel-national" style={{ minHeight: 44, padding: "0 12px", border: "1px solid #cfd6d2", borderRadius: 6, font: "inherit", flex: "1 1 180px" }} />
+      <button style={btn} type="submit">Save and show theirs</button>
+    </form>
+  </main>;
+  const phone = contact.theirPhone!;
+  return <main style={wrap}>
+    <h1 style={{ margin: 0 }}>It’s a match with {contact.alias}.</h1>
+    <p>Tap the button. WhatsApp opens with their number and a hello already typed. Just press send.</p>
+    <p style={{ fontSize: 28, margin: 0, letterSpacing: ".02em" }}>+91 {phone.slice(0, 5)} {phone.slice(5)}</p>
+    <a style={btn} href={`https://wa.me/91${phone}?text=${encodeURIComponent("Hi! We matched on Mystery Match 🙂 Are you at Mood Indigo?")}`} target="_blank" rel="noopener noreferrer">Say hi on WhatsApp</a>
+    <p style={{ fontSize: 14, color: "#5d625f" }}>Be kind. If someone makes you feel unsafe, <Link href="/support">tell us</Link>. Meet in a public place.</p>
+    <Link href="/discover">Back to Discover</Link>
+  </main>;
+}
