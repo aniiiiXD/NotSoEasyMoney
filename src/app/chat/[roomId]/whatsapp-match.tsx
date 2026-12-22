@@ -27,7 +27,6 @@ export default function WhatsAppMatch({ contact }: { contact: MatchContact }) {
     <div style={{ display: "grid", gap: 8 }}>
       {lines.map((text) => <a key={text} style={chip} href={link(text)} target="_blank" rel="noopener noreferrer">{text}</a>)}
     </div>
-    <a style={btn} href={`https://wa.me/91${phone}`} target="_blank" rel="noopener noreferrer">Open WhatsApp, I’ll write my own</a>
     <p style={{ fontSize: 14, color: "#5d625f" }}>Be kind. Meet in a public place. If someone makes you feel unsafe, <Link href="/support">tell us</Link>.</p>
     <Link href="/discover">Back to Discover</Link>
   </main>;
