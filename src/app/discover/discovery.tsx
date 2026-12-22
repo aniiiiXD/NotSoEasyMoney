@@ -82,11 +82,11 @@ export default function Discovery({ whatsapp = false, banner = null, matches = [
     const result = results[candidate.candidateId];
     if (result) return <article className={`${styles.card} ${styles.mutual}`} id={`result-${candidate.candidateId}`} tabIndex={-1} role="status">
       <div className={styles.cardHead}><Avatar name={candidate.blindAlias} /><div className={styles.who}><strong>{candidate.blindAlias}</strong><span>{result.status === "matched" ? "It’s mutual" : "Hello sent"}</span></div></div>
-      <h3>{result.status === "matched" ? (whatsapp ? "It’s a match." : "Your chat is ready.") : "You said hello."}</h3>
-      <p className={styles.desc}>{result.status === "matched" ? (whatsapp ? `You and ${candidate.blindAlias} both said hello. Get their WhatsApp number.` : `You and ${candidate.blindAlias} can start talking now.`) : (whatsapp ? "If they say hello back, you both get each other’s WhatsApp number." : "If they say hello back, a private chat opens.")}</p>
+      <h3>{result.status === "matched" ? "It’s a match." : "You said hello."}</h3>
+      <p className={styles.desc}>{result.status === "matched" ? `You and ${candidate.blindAlias} both said hello. Open your match.` : "If they say hello back, you match."}</p>
       <div className={styles.actions}>
         <button className={styles.ghost} type="button" onClick={() => dismiss(candidate.candidateId)}>Keep browsing</button>
-        {result.status === "matched" ? <Link className={styles.cta} href={result.roomId ? `/chat/${encodeURIComponent(result.roomId)}` : "/chat"}>{whatsapp ? "Get WhatsApp number" : "Open chat"}</Link> : <span />}
+        {result.status === "matched" ? <Link className={styles.cta} href={result.roomId ? `/chat/${encodeURIComponent(result.roomId)}` : "/chat"}>Open match</Link> : <span />}
       </div>
     </article>;
     const working = busy?.candidateId === candidate.candidateId;
@@ -117,7 +117,7 @@ export default function Discovery({ whatsapp = false, banner = null, matches = [
         <h2 style={{ margin: 0, fontSize: 18 }}>Your matches</h2>
         {matches.map((match) => <article className={`${styles.card} ${styles.mutual}`} key={match.id}>
           <div className={styles.cardHead}><Avatar name={match.alias} /><div className={styles.who}><strong>{match.alias}</strong><span>It’s a match</span></div></div>
-          <div className={styles.actions}><span /><Link className={styles.cta} href={`/chat/${encodeURIComponent(match.id)}`}>Get WhatsApp number</Link></div>
+          <div className={styles.actions}><span /><Link className={styles.cta} href={`/chat/${encodeURIComponent(match.id)}`}>Open match</Link></div>
         </article>)}
       </section>}
       <section className={styles.hero} aria-label="Your introductions">
@@ -177,10 +177,10 @@ export default function Discovery({ whatsapp = false, banner = null, matches = [
 
       {status && status.items.length > 0 && <section className={styles.section}><h2>Your past matches</h2><ul className={styles.list}>{status.items.map((item, index) => <li className={styles.item} key={index}>
         <Avatar name={item.alias ?? "?"} /><div className={styles.who}><strong>{item.alias ?? "Member left"}</strong><span>{new Date(item.revealedAt).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}</span></div>
-        <span className={`${styles.chip} ${item.state === "chat" ? styles.chipChat : item.state === "waiting" ? styles.chipWait : ""}`}>{item.state === "chat" ? (whatsapp ? "Number ready" : "Chat open") : item.state === "waiting" ? "Waiting" : item.state === "passed" ? "Skipped" : "Not chosen"}</span>
+        <span className={`${styles.chip} ${item.state === "chat" ? styles.chipChat : item.state === "waiting" ? styles.chipWait : ""}`}>{item.state === "chat" ? "Match open" : item.state === "waiting" ? "Waiting" : item.state === "passed" ? "Skipped" : "Not chosen"}</span>
       </li>)}</ul></section>}
 
-      {paid && <details className={styles.how}><summary>How it works</summary><ol><li>1 intro shows you 1 new person.</li><li>You see only a nickname. Say hello or skip.</li><li>{whatsapp ? "They say hello too? You both get each other’s WhatsApp number." : "They say hello too? You can chat."}</li><li>If someone says hello to you first, replying is free.</li></ol></details>}
+      {paid && <details className={styles.how}><summary>How it works</summary><ol><li>1 intro shows you 1 new person.</li><li>You see only a nickname. Say hello or skip.</li><li>They say hello too? You match. Going to Mood Indigo together? You swap WhatsApp numbers.</li><li>If someone says hello to you first, replying is free.</li></ol></details>}
     </main>
   </div>;
 }

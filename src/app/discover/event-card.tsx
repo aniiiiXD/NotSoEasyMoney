@@ -6,14 +6,15 @@ const btn = { minHeight: 40, padding: "0 16px", border: "1px solid #2f5d50", bor
 const btnLight = { ...btn, background: "#fff", color: "#2f5d50" } as const;
 
 export default function EventCard({ state }: { state: EventState }) {
-  if (state.attending !== null && state.hasPhone) return null;
+  const needPhone = state.attending === true && !state.hasPhone;
+  if (state.attending !== null && !needPhone) return null;
   return <section style={{ display: "grid", gap: 10 }} aria-label="Mood Indigo">
     {state.attending === null && <form action={answerMoodIndigo} style={box}>
       <strong>Are you going to Mood Indigo?</strong>
-      <span style={{ fontSize: 14, color: "#5d625f" }}>Until 25 Dec, when you both say hello, you get each other’s WhatsApp number.</span>
+      <span style={{ fontSize: 14, color: "#5d625f" }}>If you and your match are both going, you swap WhatsApp numbers. Everyone else chats here.</span>
       <span style={{ display: "flex", gap: 8 }}><button style={btn} type="submit" name="attending" value="yes">Yes</button><button style={btnLight} type="submit" name="attending" value="no">No</button></span>
     </form>}
-    {!state.hasPhone && <form action={savePhone} style={box}>
+    {needPhone && <form action={savePhone} style={box}>
       <strong>Add your WhatsApp number</strong>
       <span style={{ fontSize: 14, color: "#5d625f" }}>Your match can only get your number if you add it. Only people you both said hello to can see it.</span>
       <span style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>

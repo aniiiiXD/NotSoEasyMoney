@@ -20,7 +20,7 @@ export default async function RoomPage({ params }: { params: Promise<{ roomId: s
   if (moodIndigoActive()) {
     const contact = await matchContact(session.user.id, roomId);
     // If the other person has not added a number, fall back to the normal chat.
-    if (contact && (contact.theirPhone || !contact.myPhone)) return <WhatsAppMatch contact={contact} />;
+    if (contact && contact.bothAttending && (contact.theirPhone || !contact.myPhone)) return <WhatsAppMatch contact={contact} />;
   }
   async function logout() { "use server"; await signOut({ redirectTo: "/" }); }
   return <ChatClient key={roomId} initialRooms={await listRooms(session.user.id)} selected={{ id: roomId, ...room }} logout={logout} />;

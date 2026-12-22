@@ -370,6 +370,6 @@ export async function decideCandidate(db: Pool, viewerId: string, token: string,
     try { await onMatch(result.newMatch.roomId, result.newMatch.firstUserId, result.newMatch.secondUserId); } catch { /* no-op */ }
   }
   if (helloTarget) await notifyUser(helloTarget, { title: "Mystery Match", body: "Someone said hello to you. Say hello back for free.", url: "/discover" });
-  if (result.newMatch) for (const id of [result.newMatch.firstUserId, result.newMatch.secondUserId]) await notifyUser(id, { title: "It’s a match!", body: "Tap to get their WhatsApp number.", url: `/chat/${encodeURIComponent(result.newMatch.roomId)}` });
+  if (result.newMatch) for (const id of [result.newMatch.firstUserId, result.newMatch.secondUserId]) await notifyUser(id, { title: "It’s a match!", body: "Tap to open your match.", url: `/chat/${encodeURIComponent(result.newMatch.roomId)}` });
   return result.status;
 }
