@@ -148,6 +148,8 @@ export async function saveBasics(db: Pool, userId: string, value: unknown): Prom
         [userId, about.alias, about.age, about.gender, JSON.stringify(about.answers), JSON.stringify(normalizeAnswers(about.answers)), QUESTIONNAIRE_VERSION]);
       if (inserted.rowCount !== 1) await client.query("UPDATE profiles SET alias=$2, age=$3, gender=$4, updated_at=$5 WHERE user_id=$1", [userId, about.alias, about.age, about.gender, new Date().toISOString()]);
       await client.query("UPDATE app_users SET phone = $2 WHERE user_id = $1", [userId, phone]);
+      const mood = (value as { moodIndigo?: unknown }).moodIndigo;
+      if (typeof mood === "boolean") await client.query("UPDATE app_users SET mood_indigo = $2 WHERE user_id = $1", [userId, mood ? 1 : 0]);
       await client.query("DELETE FROM candidate_tokens WHERE viewer_id = $1 OR target_id = $1", [userId]);
       return { created: inserted.rowCount === 1 };
     });

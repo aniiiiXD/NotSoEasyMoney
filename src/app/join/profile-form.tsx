@@ -11,10 +11,11 @@ import styles from "../app.module.css";
 
 const genderOptions = ["woman", "man", "nonbinary", "another identity"] as const;
 
-export default function ProfileForm({ initial, initialPhone = "", logout, paymentRequired, price, testMode, aiEnabled = false, questionIds, canSkip = false }: { initial: ProfileInput | null; initialPhone?: string; logout: () => Promise<void>; paymentRequired: boolean; price: string; testMode: boolean; aiEnabled?: boolean; questionIds: PersonalityQuestionId[]; canSkip?: boolean }) {
+export default function ProfileForm({ initial, initialPhone = "", initialMood = "", eventOn = false, logout, paymentRequired, price, testMode, aiEnabled = false, questionIds, canSkip = false }: { initial: ProfileInput | null; initialPhone?: string; initialMood?: string; eventOn?: boolean; logout: () => Promise<void>; paymentRequired: boolean; price: string; testMode: boolean; aiEnabled?: boolean; questionIds: PersonalityQuestionId[]; canSkip?: boolean }) {
   const router = useRouter();
   const [alias, setAlias] = useState(initial?.alias ?? "");
   const [phone, setPhone] = useState(initialPhone);
+  const [mood, setMood] = useState(initialMood);
   const [age, setAge] = useState(initial ? String(initial.age) : "");
   const [gender, setGender] = useState(initial?.gender ?? "");
   const [seeking, setSeeking] = useState<string[]>(initial?.seeking ?? []);
@@ -92,9 +93,10 @@ export default function ProfileForm({ initial, initialPhone = "", logout, paymen
     setError("");
     if (step === 0 && part === "about") {
       if (!normalizePhone(phone)) { setError("Enter your 10-digit mobile number."); return; }
+      if (eventOn && !mood) { setError("Tell us if you are going to Mood Indigo."); return; }
       setSaving(true);
       try {
-        const response = await fetch("/api/profile", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ draft: true, stage: "about", alias, age: Number(age), gender, phone }) });
+        const response = await fetch("/api/profile", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ draft: true, stage: "about", alias, age: Number(age), gender, phone, ...(eventOn && mood ? { moodIndigo: mood === "yes" } : {}) }) });
         if (response.status === 400) { setError(((await response.json().catch(() => null)) as { error?: string } | null)?.error ?? "Please check the details."); setSaving(false); return; }
       } catch { /* keep going */ }
       setSaving(false);
@@ -132,6 +134,7 @@ export default function ProfileForm({ initial, initialPhone = "", logout, paymen
               <label className={styles.field}>Your nickname<input required minLength={2} maxLength={24} value={alias} onChange={(event) => setAlias(event.target.value)} placeholder="e.g. moonbeam" autoComplete="off" /></label>
               <label className={styles.field}>Your age<input required type="number" min={18} max={120} value={age} onChange={(event) => setAge(event.target.value)} placeholder="18+" inputMode="numeric" /></label>
               <label className={styles.field}>Your mobile number<input required type="tel" inputMode="numeric" autoComplete="tel-national" maxLength={16} value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="10-digit number" /><small>Only our team can see this. If you and a match are both going to Mood Indigo, you swap numbers for WhatsApp. No one else sees it.</small></label>
+              {eventOn && <fieldset className={styles.fieldset}><legend>Are you going to Mood Indigo?</legend><div className={styles.choiceRow}>{(["yes", "no"] as const).map((option) => <label className={styles.choice} key={option}><input type="radio" name="mood-indigo" checked={mood === option} onChange={() => setMood(option)} /><span>{option === "yes" ? "Yes" : "No"}</span></label>)}</div><small>If you and your match are both going, you swap WhatsApp numbers. Everyone else chats here.</small></fieldset>}
               <label className={styles.field}>I identify as<select required value={gender} onChange={(event) => setGender(event.target.value)}><option value="">Choose one</option>{genderOptions.map((option) => <option key={option} value={option}>{option[0].toUpperCase() + option.slice(1)}</option>)}</select></label>
             </div>}
             {part === "prefs" && <fieldset className={styles.fieldset}><legend>I’d like to meet</legend><div className={styles.choiceRow}>{genderOptions.map((option) => <label className={styles.choice} key={option}><input type="checkbox" checked={seeking.includes(option)} onChange={(event) => setSeeking((previous) => event.target.checked ? [...previous, option] : previous.filter((item) => item !== option))} /><span>{option[0].toUpperCase() + option.slice(1)}</span></label>)}</div></fieldset>}
