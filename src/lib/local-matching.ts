@@ -1,3 +1,4 @@
+import { notifyUser } from "@/lib/push";
 import { normalizePhone } from "@/lib/phone";
 import { randomUUID } from "node:crypto";
 import { Buffer } from "node:buffer";
@@ -314,6 +315,7 @@ type DecisionResult = "matched" | "pending" | "passed" | "unavailable";
 type NewMatch = { roomId: string; firstUserId: string; secondUserId: string };
 
 export async function decideCandidate(db: Pool, viewerId: string, token: string, decision: "like" | "pass", onMatch?: (roomId: string, firstUserId: string, secondUserId: string) => void | Promise<void>, paidMode?: PaymentMode): Promise<DecisionResult> {
+  let helloTarget: string | null = null;
   const result = await withTransaction<{ status: DecisionResult; newMatch: NewMatch | null }>(db, async (client) => {
     if (decision !== "like" && decision !== "pass") return { status: "unavailable", newMatch: null };
     const initial = await client.query<{ target_id: string }>(
@@ -354,6 +356,7 @@ export async function decideCandidate(db: Pool, viewerId: string, token: string,
       }
       status = "matched";
     }
+    if (status === "pending") helloTarget = targetId;
     if (status === "pending") {
       // A prior introduction issued to the other person stays valid.
       await client.query("DELETE FROM candidate_tokens WHERE viewer_id = $1 AND target_id = $2", [viewerId, targetId]);
@@ -366,5 +369,7 @@ export async function decideCandidate(db: Pool, viewerId: string, token: string,
     // Callbacks run after commit and cannot undo an already created room.
     try { await onMatch(result.newMatch.roomId, result.newMatch.firstUserId, result.newMatch.secondUserId); } catch { /* no-op */ }
   }
+  if (helloTarget) await notifyUser(helloTarget, { title: "Mystery Match", body: "Someone said hello to you. Say hello back for free.", url: "/discover" });
+  if (result.newMatch) for (const id of [result.newMatch.firstUserId, result.newMatch.secondUserId]) await notifyUser(id, { title: "It’s a match!", body: "Tap to get their WhatsApp number.", url: `/chat/${encodeURIComponent(result.newMatch.roomId)}` });
   return result.status;
 }
