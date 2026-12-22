@@ -15,7 +15,7 @@ export default function ProfileForm({ initial, initialPhone = "", initialMood = 
   const router = useRouter();
   const [alias, setAlias] = useState(initial?.alias ?? "");
   const [phone, setPhone] = useState(initialPhone);
-  const [mood, setMood] = useState(initialMood);
+  const [mood, setMood] = useState(initialMood || (eventOn ? "yes" : ""));
   const [age, setAge] = useState(initial ? String(initial.age) : "");
   const [gender, setGender] = useState(initial?.gender ?? "");
   const [seeking, setSeeking] = useState<string[]>(initial?.seeking ?? []);
@@ -93,7 +93,7 @@ export default function ProfileForm({ initial, initialPhone = "", initialMood = 
     setError("");
     if (step === 0 && part === "about") {
       if (!normalizePhone(phone)) { setError("Enter your 10-digit mobile number."); return; }
-      if (eventOn && !mood) { setError("Tell us if you are going to Mood Indigo."); return; }
+      if (eventOn && !mood) { setError("Choose WhatsApp or chat."); return; }
       setSaving(true);
       try {
         const response = await fetch("/api/profile", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ draft: true, stage: "about", alias, age: Number(age), gender, phone, ...(eventOn && mood ? { moodIndigo: mood === "yes" } : {}) }) });
@@ -133,8 +133,8 @@ export default function ProfileForm({ initial, initialPhone = "", initialMood = 
             {part === "about" && <div className={styles.fieldGrid}>
               <label className={styles.field}>Your nickname<input required minLength={2} maxLength={24} value={alias} onChange={(event) => setAlias(event.target.value)} placeholder="e.g. moonbeam" autoComplete="off" /></label>
               <label className={styles.field}>Your age<input required type="number" min={18} max={120} value={age} onChange={(event) => setAge(event.target.value)} placeholder="18+" inputMode="numeric" /></label>
-              <label className={styles.field}>Your mobile number<input required type="tel" inputMode="numeric" autoComplete="tel-national" maxLength={16} value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="10-digit number" /><small>  If you and a match are both going to Mood Indigo, you swap numbers for WhatsApp. No one else sees it.</small></label>
-              {eventOn && <fieldset className={styles.fieldset}><legend>Are you going to Mood Indigo?</legend><div className={styles.choiceRow}>{(["yes", "no"] as const).map((option) => <label className={styles.choice} key={option}><input type="radio" name="mood-indigo" checked={mood === option} onChange={() => setMood(option)} /><span>{option === "yes" ? "Yes" : "No"}</span></label>)}</div><small>If you and your match are both going, you swap WhatsApp numbers. Everyone else chats here.</small></fieldset>}
+              <label className={styles.field}>Your mobile number<input required type="tel" inputMode="numeric" autoComplete="tel-national" maxLength={16} value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="10-digit number" /><small>Only our team and the people you match with (if you pick WhatsApp) can see this.</small></label>
+              {eventOn && <fieldset className={styles.fieldset}><legend>How do you want to talk to your matches?</legend><div className={styles.choiceRow}>{(["yes", "no"] as const).map((option) => <label className={styles.choice} key={option}><input type="radio" name="mood-indigo" checked={mood === option} onChange={() => setMood(option)} /><span>{option === "yes" ? "WhatsApp (swap numbers)" : "Chat here"}</span></label>)}</div><small>Until 25 Dec, matches talk on WhatsApp. When you both say hello, you swap numbers. After that, everyone chats here.</small></fieldset>}
               <label className={styles.field}>I identify as<select required value={gender} onChange={(event) => setGender(event.target.value)}><option value="">Choose one</option>{genderOptions.map((option) => <option key={option} value={option}>{option[0].toUpperCase() + option.slice(1)}</option>)}</select></label>
             </div>}
             {part === "prefs" && <fieldset className={styles.fieldset}><legend>I’d like to meet</legend><div className={styles.choiceRow}>{genderOptions.map((option) => <label className={styles.choice} key={option}><input type="checkbox" checked={seeking.includes(option)} onChange={(event) => setSeeking((previous) => event.target.checked ? [...previous, option] : previous.filter((item) => item !== option))} /><span>{option[0].toUpperCase() + option.slice(1)}</span></label>)}</div></fieldset>}

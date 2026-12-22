@@ -180,7 +180,7 @@ export default function Discovery({ whatsapp = false, banner = null, matches = [
         <span className={`${styles.chip} ${item.state === "chat" ? styles.chipChat : item.state === "waiting" ? styles.chipWait : ""}`}>{item.state === "chat" ? "Match open" : item.state === "waiting" ? "Waiting" : item.state === "passed" ? "Skipped" : "Not chosen"}</span>
       </li>)}</ul></section>}
 
-      {paid && <details className={styles.how}><summary>How it works</summary><ol><li>1 intro shows you 1 new person.</li><li>You see only a nickname. Say hello or skip.</li><li>They say hello too? You match. Going to Mood Indigo together? You swap WhatsApp numbers.</li><li>If someone says hello to you first, replying is free.</li></ol></details>}
+      {paid && <details className={styles.how}><summary>How it works</summary><ol><li>1 intro shows you 1 new person.</li><li>You see only a nickname. Say hello or skip.</li><li>They say hello too? You match. Until 25 Dec you swap WhatsApp numbers, then you chat here.</li><li>If someone says hello to you first, replying is free.</li></ol></details>}
     </main>
   </div>;
 }

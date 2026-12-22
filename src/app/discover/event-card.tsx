@@ -8,13 +8,14 @@ const btnLight = { ...btn, background: "#fff", color: "#2f5d50" } as const;
 export default function EventCard({ state }: { state: EventState }) {
   const needPhone = state.attending === true && !state.hasPhone;
   return <section style={{ display: "grid", gap: 10, margin: "0 0 18px" }} aria-label="Mood Indigo special">
-    <p style={{ margin: 0, fontSize: 15, lineHeight: 1.5, color: "#2f5d50" }}><strong>For Mood Indigo folks, we are matching you guys on WhatsApp directly.</strong></p>
+    <p style={{ margin: 0, fontSize: 15, lineHeight: 1.5, color: "#2f5d50" }}><strong>Until 25 Dec, we are matching you guys on WhatsApp directly. After that, you chat here.</strong></p>
     {state.attending === null && <form action={answerMoodIndigo} style={box}>
-      <strong>Are you going to Mood Indigo?</strong>
-      <span style={{ display: "flex", gap: 8 }}><button style={btn} type="submit" name="attending" value="yes">Yes, I am going</button><button style={btnLight} type="submit" name="attending" value="no">No</button></span>
+      <strong>Use WhatsApp for your matches?</strong>
+      <span style={{ fontSize: 14, color: "#5d625f" }}>When you and a match both say hello, you swap WhatsApp numbers. Say No to chat here instead.</span>
+      <span style={{ display: "flex", gap: 8 }}><button style={btn} type="submit" name="attending" value="yes">Yes, use WhatsApp</button><button style={btnLight} type="submit" name="attending" value="no">No, chat here</button></span>
     </form>}
     {state.attending !== null && <form action={answerMoodIndigo} style={{ margin: 0 }}>
-      <button style={{ background: "none", border: 0, padding: 0, color: "#2f5d50", font: "inherit", fontSize: 14, textDecoration: "underline", cursor: "pointer" }} type="submit" name="attending" value={state.attending ? "no" : "yes"}>{state.attending ? "I am not going" : "I am going after all"}</button>
+      <button style={{ background: "none", border: 0, padding: 0, color: "#2f5d50", font: "inherit", fontSize: 14, textDecoration: "underline", cursor: "pointer" }} type="submit" name="attending" value={state.attending ? "no" : "yes"}>{state.attending ? "Switch to chat here" : "Switch to WhatsApp"}</button>
     </form>}
     {needPhone && <form action={savePhone} style={box}>
       <strong>Add your WhatsApp number</strong>
