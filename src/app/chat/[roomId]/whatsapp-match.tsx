@@ -17,10 +17,6 @@ export default function WhatsAppMatch({ contact }: { contact: MatchContact }) {
   const lines = [
     "Hi! We matched on Mystery Match 🙂",
     "Hey! Any plans for the concert?",
-    "Hi, what are you up to right now?",
-    "Which day are you coming to Mood Indigo?",
-    "Which show are you most excited for?",
-    "Hey! Want to grab a coffee near the fest?",
   ];
   const link = (text: string) => `https://wa.me/91${phone}?text=${encodeURIComponent(text)}`;
   const chip = { display: "block", padding: "12px 14px", border: "1px solid #cfd6d2", borderRadius: 8, background: "#fff", color: "#242423", textDecoration: "none" } as const;
