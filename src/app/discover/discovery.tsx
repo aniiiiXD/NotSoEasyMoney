@@ -16,7 +16,7 @@ function Avatar({ name, big = false }: { name: string; big?: boolean }) {
 type ChoiceResult = { status: "matched" | "pending"; roomId?: string };
 type PendingChoice = { candidateId: string; decision: "like" | "pass" };
 
-export default function Discovery({ whatsapp = false, banner = null, alias, initial, logout, billing, isAdmin = false, introsLeft = 0, answered = true, status = null }: { whatsapp?: boolean; banner?: ReactNode; alias: string; initial: Candidate[]; logout: () => Promise<void>; isAdmin?: boolean; introsLeft?: number; answered?: boolean; status?: IntroStatus | null; billing: { enabled: boolean; credit: boolean; price: string; tiers: { credits: number; each: string }[]; priorityMin: number } }) {
+export default function Discovery({ whatsapp = false, banner = null, matches = [], alias, initial, logout, billing, isAdmin = false, introsLeft = 0, answered = true, status = null }: { whatsapp?: boolean; banner?: ReactNode; matches?: { id: string; alias: string }[]; alias: string; initial: Candidate[]; logout: () => Promise<void>; isAdmin?: boolean; introsLeft?: number; answered?: boolean; status?: IntroStatus | null; billing: { enabled: boolean; credit: boolean; price: string; tiers: { credits: number; each: string }[]; priorityMin: number } }) {
   const router = useRouter();
   const [revealing, setRevealing] = useState(false);
   const [candidates, setCandidates] = useState(initial);
@@ -105,7 +105,7 @@ export default function Discovery({ whatsapp = false, banner = null, alias, init
     <header className={styles.bar}><div className={styles.barIn}>
       <div className={styles.top}><Link href="/" className={styles.logo}><span className="brand-mark" aria-hidden="true" />Mystery Match</Link><form action={logout}><button className={styles.signOut} type="submit">Sign out</button></form></div>
       <nav className={styles.nav} aria-label="Main navigation">
-        <Link className={`${styles.pill} ${styles.pillOn}`} href="/discover" aria-current="page">Discover</Link><Link className={styles.pill} href="/chat">Chats</Link><Link className={styles.pill} href="/join?edit=1">Preferences</Link><Link className={styles.pill} href="/account">Account</Link>{isAdmin && <Link className={styles.pill} href="/admin">Admin</Link>}
+        <Link className={`${styles.pill} ${styles.pillOn}`} href="/discover" aria-current="page">Discover</Link><Link className={styles.pill} href="/chat">{whatsapp ? "Matches" : "Chats"}</Link><Link className={styles.pill} href="/join?edit=1">Preferences</Link><Link className={styles.pill} href="/account">Account</Link>{isAdmin && <Link className={styles.pill} href="/admin">Admin</Link>}
         <span className={styles.spacer} />
         {paid && <span className={`${styles.badge} ${left === 0 ? styles.badgeEmpty : ""}`} aria-live="polite">{left === 0 ? "No intros left" : left === 1 ? "1 intro left" : `${left} intros left`}</span>}
       </nav>
@@ -113,6 +113,13 @@ export default function Discovery({ whatsapp = false, banner = null, alias, init
 
     <main className={styles.main}>
       {banner}
+      {whatsapp && matches.length > 0 && <section aria-label="Your matches" style={{ display: "grid", gap: 10, margin: "0 0 18px" }}>
+        <h2 style={{ margin: 0, fontSize: 18 }}>Your matches</h2>
+        {matches.map((match) => <article className={`${styles.card} ${styles.mutual}`} key={match.id}>
+          <div className={styles.cardHead}><Avatar name={match.alias} /><div className={styles.who}><strong>{match.alias}</strong><span>It’s a match</span></div></div>
+          <div className={styles.actions}><span /><Link className={styles.cta} href={`/chat/${encodeURIComponent(match.id)}`}>Get WhatsApp number</Link></div>
+        </article>)}
+      </section>}
       <section className={styles.hero} aria-label="Your introductions">
         <p className={styles.hi}>Hi, {alias}</p>
         {candidates.length > 0 ? <>
