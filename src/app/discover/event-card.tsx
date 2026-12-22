@@ -7,17 +7,8 @@ const btnLight = { ...btn, background: "#fff", color: "#2f5d50" } as const;
 
 export default function EventCard({ state }: { state: EventState }) {
   const needPhone = state.attending === true && !state.hasPhone;
-  const line = state.attending === true
-    ? "You are going. If your match is going too, you both get each other’s WhatsApp number."
-    : state.attending === false
-      ? "You are not going, so you chat here on Mystery Match. You can change this any time."
-      : "Going to Mood Indigo? When you and your match both say hello, you swap WhatsApp numbers. Not going? You chat here.";
   return <section style={{ display: "grid", gap: 10, margin: "0 0 18px" }} aria-label="Mood Indigo special">
-    <div style={{ padding: "16px 18px", borderRadius: 10, background: "#2f5d50", color: "#fff", display: "grid", gap: 6 }}>
-      <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: ".08em", opacity: .85 }}>MOOD INDIGO SPECIAL · TILL 25 DEC</span>
-      <strong style={{ fontSize: 20, lineHeight: 1.25 }}>Match here. Talk on WhatsApp.</strong>
-      <span style={{ fontSize: 15, lineHeight: 1.45, opacity: .95 }}>{line}</span>
-    </div>
+    <p style={{ margin: 0, fontSize: 15, lineHeight: 1.5, color: "#2f5d50" }}><strong>For Mood Indigo folks, we are matching you guys on WhatsApp directly.</strong></p>
     {state.attending === null && <form action={answerMoodIndigo} style={box}>
       <strong>Are you going to Mood Indigo?</strong>
       <span style={{ display: "flex", gap: 8 }}><button style={btn} type="submit" name="attending" value="yes">Yes, I am going</button><button style={btnLight} type="submit" name="attending" value="no">No</button></span>
