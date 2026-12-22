@@ -21,13 +21,13 @@ export type AdminStats = {
 };
 export type AdminUser = {
   user_id: string; alias: string | null; age: number | null; gender: string | null; seeking: string | null; active: number | null; finished: boolean | null;
-  phone: string | null; joined: string; intros_left: number; likes_given: number; rooms: number; reports_against: number;
+  phone: string | null; last_active: string | null; joined: string; intros_left: number; likes_given: number; rooms: number; reports_against: number;
 };
 export type AdminRoom = { id: string; active: number; created_at: string; a_id: string; a_alias: string; b_id: string; b_alias: string; messages: number; last_message_at: string | null };
 export type Suggestion = { user_id: string; alias: string; age: number; gender: string; score: number; decision: string | null; roomed: boolean };
 export type MemberOption = { user_id: string; alias: string; age: number; gender: string; active: number };
 export type MemberDetail = {
-  user_id: string; alias: string; age: number; gender: string; seeking: string[]; min_age: number; max_age: number; active: number; joined: string;
+  user_id: string; alias: string; age: number; gender: string; seeking: string[]; min_age: number; max_age: number; active: number; joined: string; last_active: string | null;
   answers: { prompt: string; answer: string | null }[]; likes_given: number; likes_received: number; passes_given: number;
   rooms: { id: string; other_id: string; other_alias: string; active: number; messages: number; created_at: string }[];
   intros_left: number; orders: { provider: string; status: string; amount: number; credits: number; created_at: string }[];
@@ -62,6 +62,7 @@ export function createAdminRepo(database: () => Pool = getDb) {
       const q = `%${search.trim().replace(/[\\%_]/g, "\\$&")}%`;
       return (await database().query<AdminUser>(`
         SELECT u.user_id, p.alias, p.age, p.gender, p.seeking, p.active, (p.answers ~ ':[1-5]') AS finished, u.created_at::text AS joined, u.phone,
+          GREATEST(p.last_seen_at, (SELECT max(m.created_at::timestamptz) FROM messages m WHERE m.sender_id = u.user_id))::text AS last_active,
           GREATEST(0, coalesce((SELECT sum(o.credits) FROM payment_orders o WHERE o.user_id = u.user_id AND o.status = 'paid'), 0)
             - (SELECT count(*) FROM paid_introductions i WHERE i.viewer_id = u.user_id))::int AS intros_left,
           (SELECT count(*) FROM decisions d WHERE d.actor_id = u.user_id AND d.decision = 'like')::int AS likes_given,
@@ -80,8 +81,8 @@ export function createAdminRepo(database: () => Pool = getDb) {
     /** One member's profile, answers in plain words, activity and payments. Never message text. */
     async memberDetail(userId: string): Promise<MemberDetail | null> {
       const db = database();
-      const p = (await db.query<{ user_id: string; alias: string; age: number; gender: string; seeking: string; min_age: number; max_age: number; active: number; answers: string; joined: string }>(
-        "SELECT p.user_id, p.alias, p.age, p.gender, p.seeking, p.min_age, p.max_age, p.active, p.answers, u.created_at::text AS joined FROM profiles p JOIN app_users u USING (user_id) WHERE p.user_id = $1", [userId])).rows[0];
+      const p = (await db.query<{ user_id: string; alias: string; age: number; gender: string; seeking: string; min_age: number; max_age: number; active: number; answers: string; joined: string; last_active: string | null }>(
+        "SELECT p.user_id, p.alias, p.age, p.gender, p.seeking, p.min_age, p.max_age, p.active, p.answers, u.created_at::text AS joined, GREATEST(p.last_seen_at, (SELECT max(m.created_at::timestamptz) FROM messages m WHERE m.sender_id = p.user_id))::text AS last_active FROM profiles p JOIN app_users u USING (user_id) WHERE p.user_id = $1", [userId])).rows[0];
       if (!p) return null;
       let raw: Record<string, number | null> = {}; let seeking: string[] = [];
       try { raw = JSON.parse(p.answers); seeking = JSON.parse(p.seeking); } catch { /* show what we can */ }
@@ -92,7 +93,7 @@ export function createAdminRepo(database: () => Pool = getDb) {
         db.query<MemberDetail["orders"][number]>("SELECT provider, status, amount, credits, created_at::text AS created_at FROM payment_orders WHERE user_id=$1 ORDER BY created_at DESC", [userId]),
         db.query<{ n: number }>("SELECT GREATEST(0, coalesce((SELECT sum(credits) FROM payment_orders WHERE user_id=$1 AND status='paid'),0) - (SELECT count(*) FROM paid_introductions WHERE viewer_id=$1))::int AS n", [userId]),
       ]);
-      return { user_id: p.user_id, alias: p.alias, age: p.age, gender: p.gender, seeking, min_age: p.min_age, max_age: p.max_age, active: p.active, joined: p.joined, answers,
+      return { user_id: p.user_id, alias: p.alias, age: p.age, gender: p.gender, seeking, min_age: p.min_age, max_age: p.max_age, active: p.active, joined: p.joined, last_active: p.last_active, answers,
         likes_given: Number(dec.rows[0].given), likes_received: Number(dec.rows[0].received), passes_given: Number(dec.rows[0].passes), rooms: rooms.rows, intros_left: left.rows[0].n, orders: orders.rows };
     },
 

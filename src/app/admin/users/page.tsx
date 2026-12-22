@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createAdminRepo, type AdminResult } from "@/lib/admin";
+import { agoLabel, isOnline } from "@/lib/presence";
 import { AdminShell, requireAdmin, when } from "../admin-shell";
 import styles from "../admin.module.css";
 
@@ -37,13 +38,13 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
     </form>
     <p className={styles.hint}>{users.length} shown (newest first, max 500).</p>
     <div className={styles.scroll}><table className={styles.table}>
-      <thead><tr><th>Member</th><th>Profile</th><th>Phone</th><th>Status</th><th>Intros left</th><th>Likes</th><th>Chats</th><th>Reports</th><th>Joined</th><th>Actions</th></tr></thead>
+      <thead><tr><th>Member</th><th>Profile</th><th>Phone</th><th>Status</th><th>Intros left</th><th>Likes</th><th>Chats</th><th>Reports</th><th>Last active</th><th>Joined</th><th>Actions</th></tr></thead>
       <tbody>{users.map((u) => <tr key={u.user_id}>
         <td>{u.alias ? <Link href={`/admin/users/${encodeURIComponent(u.user_id)}`}><strong>{u.alias}</strong></Link> : <strong>—</strong>}<div className={styles.mono}>{u.user_id}</div></td>
         <td>{u.age ? `${u.age}, ${u.gender}` : "No profile"}</td>
         <td>{u.phone ?? "—"}</td>
         <td>{u.active === null ? <span className={`${styles.tag} ${styles.tagMuted}`}>no profile</span> : u.active === 1 ? <><span className={styles.tag}>active</span>{u.finished === false && <> <span className={`${styles.tag} ${styles.tagMuted}`}>quiz not done</span></>}</> : <span className={`${styles.tag} ${styles.tagOff}`}>suspended</span>}</td>
-        <td>{u.intros_left}</td><td>{u.likes_given}</td><td>{u.rooms}</td><td>{u.reports_against || "—"}</td><td>{when(u.joined)}</td>
+        <td>{u.intros_left}</td><td>{u.likes_given}</td><td>{u.rooms}</td><td>{u.reports_against || "—"}</td><td>{u.last_active ? <>{isOnline(u.last_active) && <><span className={styles.tag}>online</span> </>}{agoLabel(u.last_active)}</> : <span className={`${styles.tag} ${styles.tagMuted}`}>never</span>}</td><td>{when(u.joined)}</td>
         <td><div className={styles.row}>
           {u.active === 1 && <form action={suspend}>{hidden(u.user_id)}<button className={`${styles.btn} ${styles.btnWarn}`} type="submit">Suspend</button></form>}
           {u.active === 0 && <form action={reactivate}>{hidden(u.user_id)}<button className={styles.btn} type="submit">Reactivate</button></form>}

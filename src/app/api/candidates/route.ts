@@ -1,5 +1,6 @@
 import { auth } from "@/auth";
 import { getDb } from "@/lib/db";
+import { touchLastSeen } from "@/lib/presence";
 import { decideCandidate, listCandidates } from "@/lib/local-matching";
 import { isSameOrigin, readJsonWithLimit, RequestBodyTooLarge } from "@/lib/request";
 import { billingSettings, BillingError } from "@/lib/billing-config";
@@ -11,6 +12,7 @@ export async function GET() {
   return withObservability("api.candidates.list", async () => {
     const userId = (await auth())?.user?.id;
     if (!userId) return { actor: null, response: Response.json({ error: "Sign in to continue." }, { status: 401 }) };
+    touchLastSeen(userId);
     const billing = billingSettings();
     const candidates = await listCandidates(getDb(), userId, billing.enabled ? { mode: billing.mode } : undefined);
     if (!candidates) return { actor: userId, response: Response.json({ error: "Finish your profile first." }, { status: 403 }) };
@@ -25,6 +27,7 @@ export async function POST(request: Request) {
   return withObservability("api.candidates.decide", async () => {
     const userId = (await auth())?.user?.id;
     if (!userId) return { actor: null, response: Response.json({ error: "Sign in to continue." }, { status: 401 }) };
+    touchLastSeen(userId);
     if (!isSameOrigin(request)) return { actor: userId, response: Response.json({ error: "Invalid request origin." }, { status: 403 }) };
     if (!request.headers.get("content-type")?.includes("application/json")) return { actor: userId, response: Response.json({ error: "Expected JSON." }, { status: 415 }) };
     if (Number(request.headers.get("content-length") || 0) > 2048) return { actor: userId, response: Response.json({ error: "Request is too large." }, { status: 413 }) };

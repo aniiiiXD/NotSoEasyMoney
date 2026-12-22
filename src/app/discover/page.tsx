@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { auth, signOut } from "@/auth";
 import { getDb } from "@/lib/db";
+import { touchLastSeen } from "@/lib/presence";
 import { getOwnProfile, listCandidates } from "@/lib/local-matching";
 import { hasAnswers } from "@/lib/personality";
 import Discovery from "./discovery";
@@ -19,8 +20,8 @@ export default async function DiscoverPage() {
   if (profile.seeking.length === 0) redirect("/join");
   const answered = hasAnswers(profile.answers);
   if (!answered && !matchWithoutAnswers()) redirect("/join?edit=1");
-  // Best effort, at most every 10 minutes: lets recently active members rank slightly higher.
-  void db.query("UPDATE profiles SET last_seen_at = now() WHERE user_id = $1 AND (last_seen_at IS NULL OR last_seen_at < now() - interval '10 minutes')", [userId]).catch(() => {});
+  // Lets recently active members rank slightly higher, and shows admins who is online.
+  touchLastSeen(userId);
   const billing = await discoveryAccess(userId);
   const status = billing.enabled ? await introStatus(userId, billing.mode) : null;
   const introsLeft = status?.left ?? 0;

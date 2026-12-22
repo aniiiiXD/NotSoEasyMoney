@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createAdminRepo, type AdminResult } from "@/lib/admin";
 import { paiseToRupees } from "@/lib/upi";
+import { agoLabel, isOnline } from "@/lib/presence";
 import { AdminShell, requireAdmin, when } from "../../admin-shell";
 import styles from "../../admin.module.css";
 
@@ -32,6 +33,9 @@ export default async function MemberPage({ params, searchParams }: { params: Pro
     <p className={styles.hint}><Link href="/admin/users">← All members</Link></p>
     <h1>{m.alias}</h1>
     <p className={styles.lede}>{m.age}, {m.gender} · wants {m.seeking.join(", ")} aged {m.min_age}–{m.max_age} · joined {when(m.joined)} · {m.active === 1 ? <span className={styles.tag}>active</span> : <span className={`${styles.tag} ${styles.tagOff}`}>suspended</span>}</p>
+    <p className={styles.lede} style={{ marginTop: 8 }}>{isOnline(m.last_active)
+      ? <><span className={styles.tag}>online now</span> using the site right now</>
+      : m.last_active ? <><span className={`${styles.tag} ${styles.tagMuted}`}>offline</span> last active {agoLabel(m.last_active)} ({when(m.last_active)})</> : <><span className={`${styles.tag} ${styles.tagMuted}`}>never active</span> hasn’t opened discover or chat since tracking began</>}</p>
     <div className={styles.mono}>{m.user_id}</div>
     {msg && <p className={styles.notice} style={{ marginTop: 14 }}>{msg}</p>}
     <div className={styles.row} style={{ margin: "16px 0" }}>

@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { auth, authConfigured, signOut } from "@/auth";
 import { getDb } from "@/lib/db";
+import { touchLastSeen } from "@/lib/presence";
 import { listRooms, readRoom } from "@/lib/chat";
 import ChatClient from "../chat-client";
 
@@ -10,6 +11,7 @@ export default async function RoomPage({ params }: { params: Promise<{ roomId: s
   if (!session?.user?.id) redirect("/sign-in");
   const profile = (await getDb().query<{ active: number }>("SELECT active FROM profiles WHERE user_id = $1", [session.user.id])).rows[0];
   if (!profile?.active) redirect("/join");
+  touchLastSeen(session.user.id);
   const { roomId } = await params;
   const room = await readRoom(session.user.id, roomId);
   if (!room) notFound();
